@@ -1549,3 +1549,25 @@
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 0 18px;
 }
+
+/* ── Consulta de outra anotação em janela (quadro dos 120 dias, 28/11/2026) ── */
+.pu2-consulta-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.pu2-consulta-janela {
+  background: var(--pu2-fundo);
+  border-radius: 14px;
+  padding: 20px 24px;
+  width: 100%;
+  max-width: 980px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+}

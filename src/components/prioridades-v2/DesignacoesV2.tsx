@@ -133,8 +133,10 @@ export const DesignacoesV2: React.FC<Props> = ({ perfilEfetivo, perfil, ehAdmin,
       setDesignacoes(resDesignacoes.designacoes);
       setPerfisBase(resPerfis.perfis);
       const contagem: Record<string, number> = {};
+      // Só o TJSP Atende tem rodízio (Conferentes). Na UPJ não há vínculo desde 28/11/2026:
+      // Analistas e Coordenadores veem tudo da sua UPJ, filtrado pelas categorias.
       for (const a of resAnotacoes.anotacoes) {
-        const alvo = a.status === 'gestor-conferencia' ? a.conferente_vinculado_id : a.analista_vinculado_id;
+        const alvo = a.status === 'gestor-conferencia' ? a.conferente_vinculado_id : null;
         if (alvo) contagem[alvo] = (contagem[alvo] ?? 0) + 1;
       }
       setCargaPorUsuario(contagem);
@@ -296,7 +298,7 @@ export const DesignacoesV2: React.FC<Props> = ({ perfilEfetivo, perfil, ehAdmin,
                 <th>Nome</th>
                 {modo === 'analista' && <th>UPJ</th>}
                 <th>Período</th>
-                <th title="Anotações que aguardam ação desta pessoa">Na fila</th>
+                {modo === 'conferente' && <th title="Anotações que aguardam a conferência desta pessoa">Na fila</th>}
                 <th>{modo === 'conferente' ? 'Vinculação automática' : 'Categorias que atende'}</th>
                 <th />
               </tr>
@@ -311,7 +313,7 @@ export const DesignacoesV2: React.FC<Props> = ({ perfilEfetivo, perfil, ehAdmin,
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {formatarData(d.inicio_em)} a {d.fim_em ? formatarData(d.fim_em) : <span className="pu2-pilula">Indeterminado</span>}
                   </td>
-                  <td className="pu2-numero-centro">{cargaPorUsuario[d.usuario_id] ?? 0}</td>
+                  {modo === 'conferente' && <td className="pu2-numero-centro">{cargaPorUsuario[d.usuario_id] ?? 0}</td>}
                   <td>
                     {modo === 'conferente' ? (
                       <Interruptor
@@ -610,8 +612,9 @@ export const DesignacoesV2: React.FC<Props> = ({ perfilEfetivo, perfil, ehAdmin,
           {(podeDesignarAnalista || coordenadorRestrito) && tabelaDesignados('Analistas', 'designacoes', analistas, 'analista')}
 
           <p className="pu2-ajuda" style={{ margin: '-6px 0 22px' }}>
-            As anotações novas são distribuídas em rodízio entre as pessoas com vinculação habilitada. "Na fila" mostra quantas aguardam
-            ação de cada uma.
+            No TJSP Atende, as anotações a conferir são distribuídas em rodízio entre os Conferentes com vinculação habilitada, e
+            "Na fila" mostra quantas aguardam cada um. Na UPJ não há rodízio: cada Analista vê todas as anotações da sua UPJ nas
+            categorias que atende, e o Coordenador vê todas.
           </p>
 
           {!coordenadorRestrito && encerradas.length > 0 && (

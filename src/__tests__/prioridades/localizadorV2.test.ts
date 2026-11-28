@@ -13,7 +13,7 @@ import {
 } from '../../../supabase/functions/_shared/localizador';
 
 vi.mock('../../services/supabaseClient', () => ({ supabase: {} }));
-import { regrasAplicaveis, respostasDaAnterior, type AnotacaoAnteriorV2, type RegraEspecialV2 } from '../../services/prioridadesV2Service';
+import { ehTextoDeAceite, regrasAplicaveis, respostasDaAnterior, type AnotacaoAnteriorV2, type RegraEspecialV2 } from '../../services/prioridadesV2Service';
 
 const num = (n: string): NumeroCnj => {
   const r = interpretarNumero(n);
@@ -202,6 +202,7 @@ describe('resposta das anotações anteriores (item E)', () => {
     observacao_adicional_upj: null,
     justificativa_devolucao_upj: null,
     justificativa_rejeicao_upj: null,
+    justificativa_devolucao_gestor: null,
     justificativa_rejeicao_gestor: null,
     data_resolucao_upj: null,
   };
@@ -212,5 +213,33 @@ describe('resposta das anotações anteriores (item E)', () => {
   });
   it('sem resposta: lista vazia', () => {
     expect(respostasDaAnterior({ ...base, status: 'upj-pendente' })).toEqual([]);
+  });
+  it('reprovação aceita (v1): mostra o motivo da devolução, não o texto do aceite', () => {
+    const r = respostasDaAnterior({
+      ...base,
+      status: 'gestor-rejeitada',
+      justificativa_devolucao_gestor: 'Já existe anotação Nova para este processo.',
+      justificativa_rejeicao_gestor:
+        'Os motivos da reprovação foram compreendidos e serão utilizados para melhor triagem na inclusão de anotações no futuro. Aceito a reprovação da anotação, por não se considerar possível sua regularização no caso em questão.',
+    });
+    expect(r).toEqual([{ rotulo: 'Motivo da devolução pelo Gestor', texto: 'Já existe anotação Nova para este processo.' }]);
+  });
+  it('rejeição aceita (v1): mostra o motivo do retorno da UPJ', () => {
+    const r = respostasDaAnterior({
+      ...base,
+      status: 'upj-rejeitada',
+      justificativa_devolucao_upj: 'Processo de outra Vara.',
+      justificativa_rejeicao_upj: 'Rejeição aceita pelo Gestor/Conferente antes do prazo.',
+    });
+    expect(r).toEqual([{ rotulo: 'Motivo do retorno pela UPJ', texto: 'Processo de outra Vara.' }]);
+  });
+  it('reprovação direta do Gestor: mostra o motivo da reprovação', () => {
+    const r = respostasDaAnterior({ ...base, status: 'gestor-rejeitada', justificativa_rejeicao_gestor: 'Fora do escopo.' });
+    expect(r).toEqual([{ rotulo: 'Motivo da reprovação pelo Gestor', texto: 'Fora do escopo.' }]);
+  });
+  it('reconhece os textos de aceite', () => {
+    expect(ehTextoDeAceite('Os motivos do retorno foram entendidos e serão utilizados...')).toBe(true);
+    expect(ehTextoDeAceite('Prazo de 24 h expirado sem resposta do Atendente.')).toBe(false);
+    expect(ehTextoDeAceite(null)).toBe(false);
   });
 });

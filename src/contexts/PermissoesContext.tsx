@@ -10,6 +10,11 @@ interface PermissoesContextValue {
   isAdmin: boolean;
   /** Verifica se o usuário possui permissão para o objeto informado. */
   temPermissao: (codigo: string) => boolean;
+  /**
+   * Só a concessão explícita (Admin não ganha automaticamente). Usado nos objetos
+   * de OBJETOS_QUE_RESPEITAM_ADMIN, como o card da versão antiga de Prioridades.
+   */
+  temConcessao: (codigo: string) => boolean;
   /** Recarrega os grants (útil após salvar mudanças no modal de admin). */
   refresh: () => Promise<void>;
 }
@@ -79,6 +84,7 @@ export const PermissoesProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           }
         return actualIsAdmin || codigos.has(codigo);
         },
+        temConcessao: (codigo: string) => (canSimulate && isSimulating ? simulatedCodes.has(codigo) : codigos.has(codigo)),
         refresh: carregar,
       };
   }, [canSimulate, codigos, effectiveEquipeId, effectiveRole, grants, isSimulating, loading, carregar]);

@@ -8,6 +8,18 @@ import { supabase } from './supabaseClient';
 
 export type PermissaoTargetType = 'equipe' | 'role' | 'usuario';
 
+/**
+ * Objetos que obedecem às permissões MESMO para Admin (o normal é Admin ver tudo).
+ * - categoria 'notificacoes': cada Admin escolhe o que recebe;
+ * - card da versão antiga de Prioridades e Urgências: some para os Admins, salvo
+ *   concessão no Boss Only (pedido do Celso em 28/11/2026).
+ */
+export const OBJETOS_QUE_RESPEITAM_ADMIN = new Set<string>(['home.card.prioridades_urgencias']);
+
+export function objetoRespeitaAdmin(objeto: { codigo: string; categoria?: string | null } | null | undefined): boolean {
+  return !!objeto && (objeto.categoria === 'notificacoes' || OBJETOS_QUE_RESPEITAM_ADMIN.has(objeto.codigo));
+}
+
 export interface PermissaoObjeto {
   codigo: string;
   nome: string;

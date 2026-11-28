@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissoes } from '../contexts/PermissoesContext';
+import { OBJETOS_QUE_RESPEITAM_ADMIN } from '../services/permissoesService';
 import { Settings, ArrowLeft } from 'lucide-react';
 import FooterShadowFlow from '../components/FooterShadowFlow';
 import { NotificationBadge } from '../components/NotificationBadge';
@@ -155,7 +156,12 @@ function emptyModals(): Record<HomeModalKey, boolean> {
 export default function Home() {
   const [modals, setModals] = useState(emptyModals);
   const { user, logout, isLoggingOut, setEquipeId } = useAuth();
-  const { temPermissao } = usePermissoes();
+  const { temPermissao, temConcessao } = usePermissoes();
+  // O card da versão antiga obedece às permissões até para Admin (28/11/2026).
+  const podeVerCard = useCallback(
+    (codigo: string) => (OBJETOS_QUE_RESPEITAM_ADMIN.has(codigo) ? temConcessao(codigo) : temPermissao(codigo)),
+    [temConcessao, temPermissao],
+  );
   const { openCardsInNewTab } = useSettings();
   const location = useLocation();
   const navigate = useNavigate();
@@ -196,14 +202,14 @@ export default function Home() {
     // permissão de ver. O servidor já protege os dados, mas a tela não deve
     // abrir por parâmetro aquilo que o card esconde.
     const config = HOME_CARD_CONFIGS.find((card) => card.modal === modalParam);
-    if (config?.permissionCode && !temPermissao(config.permissionCode)) {
+    if (config?.permissionCode && !podeVerCard(config.permissionCode)) {
       navigate('/home', { replace: true });
       return;
     }
 
     setModals((prev) => ({ ...prev, [modalParam]: true }));
     setOpenedViaQueryParam(true);
-  }, [location.search, temPermissao, navigate]);
+  }, [location.search, podeVerCard, navigate]);
 
   const handleVoltarAoDashboard = useCallback(() => {
     setOpenedViaQueryParam(false);
@@ -224,8 +230,8 @@ export default function Home() {
   }, [location.search, navigate]);
 
   const cards = useMemo(
-    () => HOME_CARD_CONFIGS.filter((card) => !card.permissionCode || temPermissao(card.permissionCode)),
-    [temPermissao],
+    () => HOME_CARD_CONFIGS.filter((card) => !card.permissionCode || podeVerCard(card.permissionCode)),
+    [podeVerCard],
   );
 
   const canOpenConfig = temPermissao('home.card.configuracoes');

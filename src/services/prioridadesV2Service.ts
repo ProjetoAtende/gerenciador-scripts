@@ -3,6 +3,8 @@
  * Edge Function `prioridades-localizar`; a v1 continua com `prioridadesService.ts`.
  */
 import type {
+  AnotacaoPrioridade,
+  HistoricoAnotacao,
   NovaAnotacaoPayload,
   PrioridadePerfil,
   PrioridadeStatus,
@@ -146,6 +148,8 @@ export interface AnotacaoAnteriorV2 {
   observacao_adicional_upj: string | null;
   justificativa_devolucao_upj: string | null;
   justificativa_rejeicao_upj: string | null;
+  /** Só vem para o lado do TJSP Atende (nulo para a UPJ). */
+  justificativa_devolucao_gestor: string | null;
   justificativa_rejeicao_gestor: string | null;
   data_resolucao_upj: string | null;
 }
@@ -159,14 +163,69 @@ export async function listarAnterioresV2(processo: string, dias = 120): Promise<
   return (data ?? []) as AnotacaoAnteriorV2[];
 }
 
-/** O que a UPJ (ou o Gestor, na reprovação) respondeu — para repassar ao público. */
+/**
+ * Textos que a v1 gravava no campo de justificativa quando alguém ACEITAVA a
+ * devolução ou o retorno. Não explicam nada (o motivo real é o da devolução),
+ * então não aparecem como "motivo" (pedido do Celso em 28/11/2026).
+ */
+const TEXTOS_DE_ACEITE = [
+  'Os motivos da reprovação foram compreendidos',
+  'Os motivos do retorno foram entendidos',
+  'Rejeição aceita pelo Gestor/Conferente antes do prazo',
+];
+
+export function ehTextoDeAceite(texto: string | null | undefined): boolean {
+  const t = texto?.trim() ?? '';
+  return t !== '' && TEXTOS_DE_ACEITE.some((inicio) => t.startsWith(inicio));
+}
+
+function textoUtil(texto: string | null | undefined): string | null {
+  const t = texto?.trim();
+  return t && !ehTextoDeAceite(t) ? t : null;
+}
+
+/** O que a UPJ ou o Gestor responderam, com o motivo real de devoluções e retornos. */
 export function respostasDaAnterior(a: AnotacaoAnteriorV2): { rotulo: string; texto: string }[] {
   const lista: { rotulo: string; texto: string }[] = [];
-  if (a.observacao_adicional_upj?.trim()) lista.push({ rotulo: 'Informação a ser repassada ao Solicitante', texto: a.observacao_adicional_upj });
-  if (a.justificativa_rejeicao_upj?.trim()) lista.push({ rotulo: 'Motivo da rejeição pela UPJ', texto: a.justificativa_rejeicao_upj });
-  if (a.justificativa_devolucao_upj?.trim()) lista.push({ rotulo: 'Retorno da UPJ', texto: a.justificativa_devolucao_upj });
-  if (a.justificativa_rejeicao_gestor?.trim()) lista.push({ rotulo: 'Motivo da reprovação pelo Gestor', texto: a.justificativa_rejeicao_gestor });
+  const obsUpj = textoUtil(a.observacao_adicional_upj);
+  const retornoUpj = textoUtil(a.justificativa_devolucao_upj);
+  const rejeicaoUpj = textoUtil(a.justificativa_rejeicao_upj);
+  const devolucaoGestor = textoUtil(a.justificativa_devolucao_gestor);
+  const reprovacaoGestor = textoUtil(a.justificativa_rejeicao_gestor);
+
+  if (obsUpj) lista.push({ rotulo: 'Informação a ser repassada ao Solicitante', texto: obsUpj });
+  if (rejeicaoUpj && rejeicaoUpj !== retornoUpj) lista.push({ rotulo: 'Motivo da rejeição pela UPJ', texto: rejeicaoUpj });
+  if (retornoUpj) lista.push({ rotulo: 'Motivo do retorno pela UPJ', texto: retornoUpj });
+  if (reprovacaoGestor && reprovacaoGestor !== devolucaoGestor) {
+    lista.push({ rotulo: 'Motivo da reprovação pelo Gestor', texto: reprovacaoGestor });
+  }
+  if (devolucaoGestor) lista.push({ rotulo: 'Motivo da devolução pelo Gestor', texto: devolucaoGestor });
   return lista;
+}
+
+/** Consulta só de leitura (botão "Ver anotação" do quadro dos 120 dias). */
+export async function consultarAnotacaoV2(id: number): Promise<{
+  sucesso: boolean;
+  anotacao?: AnotacaoPrioridade;
+  historico?: HistoricoAnotacao[];
+  erro?: string;
+}> {
+  const r = (await rpc('prioridades_v2_consultar', { p_anotacao_id: id })) as RespostaRpc & {
+    anotacao?: AnotacaoPrioridade;
+    historico?: HistoricoAnotacao[];
+  };
+  if (!r.sucesso || !r.anotacao) return { sucesso: false, erro: r.erro ?? 'Não foi possível carregar a anotação.' };
+  return { sucesso: true, anotacao: r.anotacao, historico: r.historico ?? [] };
+}
+
+/** Atendente aceita a reprovação (devolução do Gestor). */
+export async function aceitarReprovacaoV2(anotacaoId: number): Promise<RespostaRpc> {
+  return rpc('prioridades_v2_aceitar_reprovacao', { p_anotacao_id: anotacaoId });
+}
+
+/** Gestor/Conferente aceita a rejeição (retorno da UPJ). */
+export async function aceitarRejeicaoRetornoV2(anotacaoId: number): Promise<RespostaRpc> {
+  return rpc('prioridades_v2_aceitar_rejeicao_retorno', { p_anotacao_id: anotacaoId });
 }
 
 // ── F: regras especiais por UPJ + Categoria + Tipo ──────────────────────────

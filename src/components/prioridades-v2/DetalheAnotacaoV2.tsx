@@ -13,8 +13,6 @@ import React, { useEffect, useState } from 'react';
 import type { AnotacaoPrioridade, CategoriaAnotacao, HistoricoAnotacao, PrioridadePerfil, Upj } from '../../types/Prioridades';
 import { STATUS_LABEL } from '../../types/Prioridades';
 import {
-  aceitarRejeicaoRetorno,
-  aceitarReprovacao,
   analisarAnotacao,
   corrigirRetornada,
   listarHistorico,
@@ -23,7 +21,15 @@ import {
   responderDevolucao,
   type CatalogoItem,
 } from '../../services/prioridadesService';
-import { conferirAnotacaoV2 } from '../../services/prioridadesV2Service';
+import {
+  aceitarRejeicaoRetornoV2,
+  aceitarReprovacaoV2,
+  conferirAnotacaoV2,
+  consultarAnotacaoV2,
+  ehTextoDeAceite,
+  listarAnterioresV2,
+  type AnotacaoAnteriorV2,
+} from '../../services/prioridadesV2Service';
 import { formatarProcessoCnj } from '../../services/prioridadesDjenService';
 import { CATEGORIAS_ANOTACAO, rotuloCategoria } from '../prioridades/prioridadesCategorias';
 import { ehUrgentissima } from '../prioridades/prioridadesListas';
@@ -33,6 +39,7 @@ import { Icone } from './Icone';
 import type { NomeIcone } from './icones';
 import { ICONE_CATEGORIA, ehPerfilUpj, faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
 import { LogoPlataforma } from './LogoPlataforma';
+import { AnterioresV2 } from './AnterioresV2';
 
 export type ModoDetalhe = 'conferencia' | 'analise' | 'resposta' | 'correcao' | 'consulta';
 
@@ -45,6 +52,8 @@ interface Props {
   rotuloSolicitante: (codigo: string) => string;
   onConcluir: (mensagem: string) => void | Promise<void>;
   onVoltar: () => void;
+  /** Histórico já carregado (consulta pela função da v2); sem ele, a tela busca. */
+  historico?: HistoricoAnotacao[];
 }
 
 /* ── Peças de apresentação ─────────────────────────────────────────── */
@@ -595,10 +604,11 @@ const PainelConferencia: React.FC<{
   );
 };
 
+// Textos aprovados pelo Celso em 28/11/2026.
 const MSG_ACEITE_REPROVACAO =
-  'Os motivos da reprovação foram compreendidos e serão utilizados para melhor triagem na inclusão de anotações no futuro. Aceito a reprovação da anotação, por não se considerar possível sua regularização no caso em questão.';
+  'Ao aceitar, a anotação será arquivada como Reprovada. O aceite não poderá ser desfeito e significa concordância com o motivo da devolução. Deseja continuar?';
 const MSG_ACEITE_REJEICAO =
-  'Os motivos do retorno foram entendidos e serão utilizados para melhor triagem de anotações no futuro. Aceito a rejeição da anotação, por não se considerar possível sua regularização no caso em questão.';
+  'Ao aceitar, a anotação será arquivada como Rejeitada. O aceite não poderá ser desfeito e significa concordância com o motivo do retorno da UPJ. Deseja continuar?';
 
 const PainelResposta: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onConcluir']; onVoltar: () => void }> = ({ a, onConcluir, onVoltar }) => {
   const [resposta, setResposta] = useState('');
@@ -625,7 +635,7 @@ const PainelResposta: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onCon
   const aceitar = async () => {
     setEnviando(true);
     try {
-      const r = await aceitarReprovacao(a.id);
+      const r = await aceitarReprovacaoV2(a.id);
       if (!r.sucesso) {
         setErro(r.erro ?? 'Não foi possível registrar a aceitação.');
         setDialogo(false);
@@ -712,7 +722,7 @@ const PainelCorrecao: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onCon
   const aceitar = async () => {
     setEnviando(true);
     try {
-      const r = await aceitarRejeicaoRetorno(a.id);
+      const r = await aceitarRejeicaoRetornoV2(a.id);
       if (!r.sucesso) {
         setErro(r.erro ?? 'Não foi possível registrar a aceitação.');
         setDialogo(false);
@@ -765,9 +775,10 @@ const PainelCorrecao: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onCon
   );
 };
 
-const Historico: React.FC<{ id: number }> = ({ id }) => {
-  const [itens, setItens] = useState<HistoricoAnotacao[] | null>(null);
+const Historico: React.FC<{ id: number; carregado?: HistoricoAnotacao[] }> = ({ id, carregado }) => {
+  const [itens, setItens] = useState<HistoricoAnotacao[] | null>(carregado ?? null);
   useEffect(() => {
+    if (carregado) return;
     let ativo = true;
     void listarHistorico(id).then((h) => {
       if (ativo) setItens(h);
@@ -775,7 +786,7 @@ const Historico: React.FC<{ id: number }> = ({ id }) => {
     return () => {
       ativo = false;
     };
-  }, [id]);
+  }, [id, carregado]);
   if (!itens || itens.length === 0) return null;
   return (
     <details className="pu2-historico">
@@ -810,8 +821,23 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
   rotuloSolicitante,
   onConcluir,
   onVoltar,
+  historico,
 }) => {
   const [copiado, setCopiado] = useState(false);
+  const [anteriores, setAnteriores] = useState<AnotacaoAnteriorV2[]>([]);
+  const [consultaId, setConsultaId] = useState<number | null>(null);
+
+  // Item 5 (28/11/2026): na conferência, as outras anotações do processo nos últimos 120 dias.
+  useEffect(() => {
+    if (modo !== 'conferencia') return;
+    let ativo = true;
+    void listarAnterioresV2(a.processo).then((lista) => {
+      if (ativo) setAnteriores(lista.filter((x) => x.id !== a.id));
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [modo, a.processo, a.id]);
   const upj = a.upj_id ? upjs.find((u) => u.id === a.upj_id) ?? null : null;
   const visaoUpj = ehPerfilUpj(perfilEfetivo);
   const cat = a.categoria as CategoriaAnotacao | null;
@@ -826,6 +852,10 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
       /* navegador sem permissão de área de transferência */
     }
   };
+
+  // Textos de aceite gravados pela v1 não são motivo de nada: não aparecem aqui.
+  const reprovacaoGestor = ehTextoDeAceite(a.justificativa_rejeicao_gestor) ? null : a.justificativa_rejeicao_gestor;
+  const rejeicaoUpj = ehTextoDeAceite(a.justificativa_rejeicao_upj) ? null : a.justificativa_rejeicao_upj;
 
   const solicitante = [
     rotuloSolicitante(a.tipo_solicitante),
@@ -862,6 +892,8 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
       {modo === 'correcao' && (
         <CaixaPrazo iso={a.prazo_resposta_em} titulo="Anotação retornada pela UPJ" justificativa={a.justificativa_devolucao_upj} />
       )}
+
+      {modo === 'conferencia' && <AnterioresV2 anteriores={anteriores} onVer={setConsultaId} outras />}
 
       <Bloco titulo="Processo">
         {/* UPJ, Vara e Plataforma sempre na mesma linha (cabem em qualquer tela usada no TJSP). */}
@@ -959,7 +991,7 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
         </Bloco>
       )}
 
-      {(a.resposta_atendente || a.justificativa_devolucao_gestor || a.justificativa_rejeicao_gestor || a.justificativa_devolucao_upj || a.justificativa_rejeicao_upj || a.observacao_adicional_upj) &&
+      {(a.resposta_atendente || a.justificativa_devolucao_gestor || reprovacaoGestor || a.justificativa_devolucao_upj || rejeicaoUpj || a.observacao_adicional_upj) &&
         modo !== 'resposta' &&
         modo !== 'correcao' && (
           <Bloco titulo="Respostas e justificativas">
@@ -973,9 +1005,9 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
                 <span className="pu2-texto-longo">{a.resposta_atendente}</span>
               </Dado>
             )}
-            {a.justificativa_rejeicao_gestor && !visaoUpj && (
+            {reprovacaoGestor && !visaoUpj && (
               <Dado rotulo="Motivo da reprovação" largo>
-                <span className="pu2-texto-longo">{a.justificativa_rejeicao_gestor}</span>
+                <span className="pu2-texto-longo">{reprovacaoGestor}</span>
               </Dado>
             )}
             {a.justificativa_devolucao_upj && (
@@ -983,9 +1015,9 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
                 <span className="pu2-texto-longo">{a.justificativa_devolucao_upj}</span>
               </Dado>
             )}
-            {a.justificativa_rejeicao_upj && (
+            {rejeicaoUpj && (
               <Dado rotulo="Rejeição da UPJ" largo>
-                <span className="pu2-texto-longo">{a.justificativa_rejeicao_upj}</span>
+                <span className="pu2-texto-longo">{rejeicaoUpj}</span>
               </Dado>
             )}
             {a.observacao_adicional_upj && (
@@ -1003,7 +1035,98 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
       {modo === 'correcao' && <PainelCorrecao a={a} onConcluir={onConcluir} onVoltar={onVoltar} />}
 
       {/* O histórico registra textos internos (devoluções do Gestor, correções): fica só com o TJSP Atende. */}
-      {!visaoUpj && <Historico id={a.id} />}
+      {!visaoUpj && <Historico id={a.id} carregado={historico} />}
+
+      {modo === 'conferencia' && (
+        <ConsultaAnotacaoV2
+          anotacaoId={consultaId}
+          upjs={upjs}
+          perfilEfetivo={perfilEfetivo}
+          rotuloTipo={rotuloTipo}
+          rotuloSolicitante={rotuloSolicitante}
+          onFechar={() => setConsultaId(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+/* ── Consulta em janela (botão "Ver anotação" do quadro dos 120 dias) ── */
+
+interface ConsultaProps {
+  anotacaoId: number | null;
+  upjs: Upj[];
+  perfilEfetivo: PrioridadePerfil | null;
+  rotuloTipo: (codigo: string) => string;
+  rotuloSolicitante: (codigo: string) => string;
+  onFechar: () => void;
+}
+
+/**
+ * Abre uma anotação só para leitura, mesmo que seja de outro Atendente
+ * (pedido do Celso em 28/11/2026). Usa a função prioridades_v2_consultar,
+ * que não depende da regra do Histórico Geral.
+ */
+export const ConsultaAnotacaoV2: React.FC<ConsultaProps> = ({ anotacaoId, upjs, perfilEfetivo, rotuloTipo, rotuloSolicitante, onFechar }) => {
+  const [dados, setDados] = useState<{ anotacao: AnotacaoPrioridade; historico: HistoricoAnotacao[] } | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (anotacaoId == null) return;
+    let ativo = true;
+    setDados(null);
+    setErro(null);
+    void consultarAnotacaoV2(anotacaoId).then((r) => {
+      if (!ativo) return;
+      if (r.sucesso && r.anotacao) setDados({ anotacao: r.anotacao, historico: r.historico ?? [] });
+      else setErro(r.erro ?? 'Não foi possível carregar a anotação.');
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [anotacaoId]);
+
+  useEffect(() => {
+    if (anotacaoId == null) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onFechar();
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  }, [anotacaoId, onFechar]);
+
+  if (anotacaoId == null) return null;
+
+  return (
+    <div className="pu2-consulta-fundo" role="dialog" aria-modal="true" aria-label={`Anotação n.º ${anotacaoId}`} onClick={onFechar}>
+      <div className="pu2-consulta-janela" onClick={(e) => e.stopPropagation()}>
+        {erro ? (
+          <div>
+            <div className="pu2-caixa pu2-caixa-erro" role="alert">
+              {erro}
+            </div>
+            <div className="pu2-acoes">
+              <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onFechar}>
+                Fechar
+              </button>
+            </div>
+          </div>
+        ) : !dados ? (
+          <p className="pu2-carregando">Carregando anotação…</p>
+        ) : (
+          <DetalheAnotacaoV2
+            anotacao={dados.anotacao}
+            historico={dados.historico}
+            modo="consulta"
+            upjs={upjs}
+            perfilEfetivo={perfilEfetivo}
+            rotuloTipo={rotuloTipo}
+            rotuloSolicitante={rotuloSolicitante}
+            onConcluir={onFechar}
+            onVoltar={onFechar}
+          />
+        )}
+      </div>
     </div>
   );
 };

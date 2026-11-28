@@ -26,14 +26,13 @@ import {
   listarRegrasV2,
   localizarProcesso,
   regrasAplicaveis,
-  respostasDaAnterior,
   type AnotacaoAnteriorV2,
   type NovaAnotacaoPayloadV2,
   type RegraEspecialV2,
   type ResultadoLocalizacao,
 } from '../../services/prioridadesV2Service';
-import { StatusBadge } from '../prioridades/PrioridadesUi';
-import { AnotacaoConsultaModal } from '../prioridades/AnotacaoConsultaModal';
+import { AnterioresV2 } from './AnterioresV2';
+import { ConsultaAnotacaoV2 } from './DetalheAnotacaoV2';
 import { CATEGORIAS_ANOTACAO } from '../prioridades/prioridadesCategorias';
 import { Icone } from './Icone';
 import { ICONE_CATEGORIA, faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
@@ -81,32 +80,6 @@ const STATUS_DJEN: Record<string, NovaAnotacaoPayloadV2['validacao_djen_status']
   vazio: 'sem_comunicacao',
 };
 
-/** Resposta da UPJ de uma anotação anterior, com botão Copiar (item E). */
-const RespostaAnterior: React.FC<{ rotulo: string; texto: string }> = ({ rotulo, texto }) => {
-  const [copiado, setCopiado] = useState(false);
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 1800);
-    } catch {
-      /* navegador sem permissão de área de transferência */
-    }
-  };
-  return (
-    <div className="pu2-resposta-anterior">
-      <div className="pu2-resposta-anterior-rotulo">
-        {rotulo}
-        <button type="button" className="pu2-copiar" onClick={() => void copiar()} title="Copiar o texto" aria-label={`Copiar: ${rotulo}`}>
-          <Icone nome="copiar" tamanho={16} />
-        </button>
-        {copiado && <span className="pu2-copiado">copiado!</span>}
-      </div>
-      <p className="pu2-texto-longo">{texto}</p>
-    </div>
-  );
-};
-
 export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) => {
   const souGestor = perfil?.perfil === 'gestor';
 
@@ -114,6 +87,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const [tiposSolicitante, setTiposSolicitante] = useState<CatalogoItem[]>([]);
   const [tiposPrioridade, setTiposPrioridade] = useState<CatalogoItem[]>([]);
   const [upjs, setUpjs] = useState<Upj[]>([]);
+  const rotuloTipo = useCallback(
+    (c: string) => tiposPrioridade.find((t) => t.codigo === c)?.label ?? c,
+    [tiposPrioridade]
+  );
+  const rotuloSolicitante = useCallback(
+    (c: string) => tiposSolicitante.find((t) => t.codigo === c)?.label ?? c,
+    [tiposSolicitante]
+  );
 
   const [consultando, setConsultando] = useState(false);
   const [localizacao, setLocalizacao] = useState<ResultadoLocalizacao | null>(null);
@@ -551,41 +532,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         </ul>
       )}
 
-      {/* ── E: anotações anteriores com a resposta da UPJ ──────── */}
-      {anteriores.length > 0 && (
-        <div className="pu2-caixa pu2-caixa-aviso">
-          <div className="pu2-caixa-titulo">
-            <Icone nome="aviso" tamanho={20} />
-            Este processo já tem {anteriores.length === 1 ? '1 anotação' : `${anteriores.length} anotações`} nos últimos 120 dias
-          </div>
-          <ul className="pu2-anteriores">
-            {anteriores.map((a) => {
-              const respostas = respostasDaAnterior(a);
-              return (
-                <li key={a.id} className="pu2-anterior">
-                  <div className="pu2-anterior-cabeca">
-                    <strong>n.º {a.id}</strong> · {new Date(a.data_anotacao).toLocaleDateString('pt-BR')} · <StatusBadge status={a.status} />
-                    <button
-                      type="button"
-                      className="pu2-botao pu2-botao-link"
-                      style={{ padding: 0, marginLeft: 'auto', color: 'var(--pu2-vermelho)' }}
-                      onClick={() => setConsultaAnteriorId(a.id)}
-                    >
-                      Ver anotação
-                    </button>
-                  </div>
-                  <div className="pu2-anterior-desc">{a.descricao_resumida || a.descricao_prioridade}</div>
-                  {respostas.length > 0 ? (
-                    respostas.map((r) => <RespostaAnterior key={r.rotulo} rotulo={r.rotulo} texto={r.texto} />)
-                  ) : (
-                    <div className="pu2-resposta-anterior vazia">Ainda sem resposta da UPJ.</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
+      {/* ── E: anotações dos últimos 120 dias, de qualquer autor ──── */}
+      <AnterioresV2 anteriores={anteriores} onVer={setConsultaAnteriorId} />
 
       {/* ── Solicitante ────────────────────────────────────────── */}
       {mostrarSolicitante && (
@@ -926,7 +874,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         </div>
       )}
 
-      <AnotacaoConsultaModal anotacaoId={consultaAnteriorId} onFechar={() => setConsultaAnteriorId(null)} />
+      <ConsultaAnotacaoV2
+        anotacaoId={consultaAnteriorId}
+        upjs={upjs}
+        perfilEfetivo={perfil?.perfil ?? null}
+        rotuloTipo={rotuloTipo}
+        rotuloSolicitante={rotuloSolicitante}
+        onFechar={() => setConsultaAnteriorId(null)}
+      />
     </form>
   );
 };

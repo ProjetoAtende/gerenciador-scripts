@@ -8,6 +8,7 @@ import {
   PermissaoObjeto,
   PermissaoGrant,
   PermissaoTargetType,
+  objetoRespeitaAdmin,
 } from '../services/permissoesService';
 import { EquipeWithSetor, UserWithStatus } from '../services/adminService';
 
@@ -140,7 +141,7 @@ export const PermissoesTab: React.FC<PermissoesTabProps> = ({ isAdminUser, equip
       toast.error('Apenas administradores podem alterar permissões');
       return;
     }
-    const isAdminRoleSempreLiberado = targetType === 'role' && targetId === 'admin' && objetoAtual?.categoria !== 'notificacoes';
+    const isAdminRoleSempreLiberado = targetType === 'role' && targetId === 'admin' && !objetoRespeitaAdmin(objetoAtual);
     if (isAdminRoleSempreLiberado) {
       toast.info('Admin sempre tem acesso a todos os objetos.');
       return;
@@ -182,7 +183,7 @@ export const PermissoesTab: React.FC<PermissoesTabProps> = ({ isAdminUser, equip
     if (subTab === 'role') {
       return ROLES.map((r) => ({
         id: r.id,
-        nome: r.id === 'admin' && objetoAtual?.categoria === 'notificacoes' ? 'Admin' : r.label,
+        nome: r.id === 'admin' && objetoRespeitaAdmin(objetoAtual) ? 'Admin' : r.label,
         isAdminRole: r.id === 'admin',
       }));
     }
@@ -197,7 +198,7 @@ export const PermissoesTab: React.FC<PermissoesTabProps> = ({ isAdminUser, equip
       .map((u) => ({ id: u.id, nome: `${u.nome} <${u.email}>`, isAdminRole: false }))
       .sort((a, b) => a.nome.localeCompare(b.nome));
     return filtro ? lista.filter((x) => x.nome.toLowerCase().includes(filtro)) : lista;
-  }, [subTab, equipes, usuarios, buscaTarget, objetoAtual?.categoria]);
+  }, [subTab, equipes, usuarios, buscaTarget, objetoAtual]);
 
   if (loading) {
     return (
@@ -335,7 +336,7 @@ export const PermissoesTab: React.FC<PermissoesTabProps> = ({ isAdminUser, equip
                   {candidatos.map((c) => {
                     const targetType: PermissaoTargetType = subTab;
                     const key = `${targetType}:${c.id}`;
-                    const adminSempreLiberado = c.isAdminRole && objetoAtual.categoria !== 'notificacoes';
+                    const adminSempreLiberado = c.isAdminRole && !objetoRespeitaAdmin(objetoAtual);
                     const granted = adminSempreLiberado || grantsSet.has(key);
                     const saving = savingKey === key;
                     const disabled = !isAdminUser || saving || adminSempreLiberado;

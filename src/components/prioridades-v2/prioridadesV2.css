@@ -1571,3 +1571,18 @@
   overflow-y: auto;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
 }
+
+/* ── Pacote C: lista em páginas ─────────────────────────────────── */
+.pu2-cartoes-atualizando {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+.pu2-carregar-mais {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 26px 0 10px;
+  font-weight: 700;
+  color: var(--pu2-cinza);
+}

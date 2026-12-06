@@ -16,19 +16,19 @@ import './prioridadesV2.css';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePermissoes } from '../../contexts/PermissoesContext';
 import {
-  listarAnotacoes,
   listarTiposPrioridade,
   listarTiposSolicitante,
   marcarEmAnalise,
+  obterAnotacao,
   registrarAcessoPrivilegiado,
 } from '../../services/prioridadesService';
 import type { AnotacaoPrioridade } from '../../types/Prioridades';
 import { PrioridadesContent } from '../prioridades/PrioridadesContent';
-import { anotacaoNaLista, type ChaveLista } from '../prioridades/prioridadesListas';
+import type { ChaveLista } from '../prioridades/prioridadesListas';
 import { DetalheAnotacaoV2, type ModoDetalhe } from './DetalheAnotacaoV2';
 import { Icone } from './Icone';
 import type { NomeIcone } from './icones';
-import { ListaAnotacoesV2 } from './ListaAnotacoesV2';
+import { ListaServidorV2 } from './ListaAnotacoesV2';
 import { ConfiguracoesV2 } from './ConfiguracoesV2';
 import { CreditosV2 } from './CreditosV2';
 import { DesignacoesV2 } from './DesignacoesV2';
@@ -71,8 +71,13 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   const [creditosAbertos, setCreditosAbertos] = useState(false);
   // Histórico Geral: o Atendente vê só as próprias; os demais podem restringir.
   const [somenteMinhas, setSomenteMinhas] = useState(false);
-  const [anotacoes, setAnotacoes] = useState<AnotacaoPrioridade[]>([]);
-  const [carregandoLista, setCarregandoLista] = useState(false);
+  // Pacote C: as listas vêm do servidor; `versaoListas` muda quando algo foi alterado.
+  const [versaoListas, setVersaoListas] = useState(0);
+  // Anotação aberta no detalhe, buscada pelo número (não depende da lista carregada).
+  const [emFoco, setEmFoco] = useState<AnotacaoPrioridade | null>(null);
+  const [carregandoFoco, setCarregandoFoco] = useState(false);
+  const [focoResolvido, setFocoResolvido] = useState<number | null>(null);
+  const [versaoFoco, setVersaoFoco] = useState(0);
   const [rotulos, setRotulos] = useState<{ tipos: Map<string, string>; solicitantes: Map<string, string> }>({
     tipos: new Map(),
     solicitantes: new Map(),
@@ -80,15 +85,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   const { tela, irPara, atualizar, perfilEfetivo, perfil } = estado;
 
-  const carregarAnotacoes = useCallback(async () => {
-    setCarregandoLista(true);
-    try {
-      const { anotacoes: lista } = await listarAnotacoes({ limite: 200 });
-      setAnotacoes(lista);
-    } finally {
-      setCarregandoLista(false);
-    }
-  }, []);
+  const recarregarListas = useCallback(() => setVersaoListas((v) => v + 1), []);
 
   // Catálogos (rótulos de tipo e de solicitante), uma vez por abertura.
   useEffect(() => {
@@ -112,11 +109,30 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
     else if (tela.tipo !== 'detalhe') setUltimaLista(null);
   }, [tela]);
 
-  // Recarrega as anotações ao entrar numa lista ou num detalhe (mesmo critério da v1).
+  // Ao entrar numa lista ou no Histórico, os números do painel são atualizados junto,
+  // para o título da lista e o painel mostrarem a mesma situação.
   useEffect(() => {
     if (!isOpen) return;
-    if (tela.tipo === 'lista' || tela.tipo === 'detalhe' || tela.tipo === 'historico') void carregarAnotacoes();
-  }, [isOpen, tela, carregarAnotacoes]);
+    if (tela.tipo === 'lista' || tela.tipo === 'historico') void atualizar();
+  }, [isOpen, tela, atualizar]);
+
+  // Detalhe: busca a anotação pelo número, mesmo que seja antiga.
+  const idEmFoco = tela.tipo === 'detalhe' ? tela.anotacaoId : null;
+  useEffect(() => {
+    if (!isOpen || idEmFoco == null) return;
+    let ativo = true;
+    setCarregandoFoco(true);
+    void obterAnotacao(idEmFoco).then((r) => {
+      if (!ativo) return;
+      // Falha passageira de rede não apaga o que já está na tela.
+      if (r.sucesso || r.anotacao) setEmFoco(r.anotacao);
+      setFocoResolvido(idEmFoco);
+      setCarregandoFoco(false);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [isOpen, idEmFoco, versaoFoco]);
 
   const rotuloTipo = useCallback((c: string) => rotulos.tipos.get(c) ?? c, [rotulos]);
   const rotuloSolicitante = useCallback((c: string) => rotulos.solicitantes.get(c) ?? c, [rotulos]);
@@ -132,9 +148,12 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
       const podeAnalisar = ehPerfilUpj(perfilEfetivo);
       const podeConferir = ehPerfilGestao(perfilEfetivo);
       if (isAdmin && !podeAnalisar) void registrarAcessoPrivilegiado(a.id);
+      // Mostra na hora o que já está na lista; o detalhe busca a versão atual em seguida.
+      setEmFoco(a);
       if (podeAnalisar && a.status === 'upj-pendente') {
         void marcarEmAnalise(a.id).then(() => {
-          void carregarAnotacoes();
+          setVersaoFoco((v) => v + 1);
+          recarregarListas();
           void atualizar();
         });
       }
@@ -150,16 +169,18 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
                 : 'consulta';
       irPara({ tipo: 'detalhe', anotacaoId: a.id, modo });
     },
-    [perfilEfetivo, isAdmin, irPara, carregarAnotacoes, atualizar]
+    [perfilEfetivo, isAdmin, irPara, recarregarListas, atualizar]
   );
 
   const aposAcao = useCallback(
     async (mensagem: string) => {
       setRetorno(mensagem);
-      await Promise.all([carregarAnotacoes(), atualizar()]);
+      recarregarListas();
+      setVersaoFoco((v) => v + 1);
+      await atualizar();
       irPara({ tipo: 'inicial' });
     },
-    [carregarAnotacoes, atualizar, irPara]
+    [recarregarListas, atualizar, irPara]
   );
 
   useEffect(() => {
@@ -246,24 +267,27 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
     if (estado.tela.tipo === 'lista' && estado.tela.grupo in LISTAS) {
       const chave = estado.tela.grupo as ChaveLista;
       return (
-        <ListaAnotacoesV2
+        <ListaServidorV2
           key={chave}
+          chave={chave}
           titulo={LISTAS[chave].titulo}
           icone={LISTAS[chave].icone}
-          itens={anotacoes.filter((a) => anotacaoNaLista(a, chave, contextoLista))}
+          perfilEfetivo={contextoLista.perfilEfetivo}
+          somenteVinculadas={contextoLista.somenteVinculadas}
           upjs={estado.upjs}
           rotuloTipo={rotuloTipo}
+          tipos={rotulos.tipos}
           onAbrir={abrirAnotacao}
-          carregando={carregandoLista}
+          versao={versaoListas}
         />
       );
     }
 
     if (estado.tela.tipo === 'detalhe') {
       const { anotacaoId, modo } = estado.tela;
-      const emFoco = anotacoes.find((a) => a.id === anotacaoId);
-      if (!emFoco) {
-        return carregandoLista ? (
+      if (!emFoco || emFoco.id !== anotacaoId) {
+        // "Não encontrada" só depois que a busca pelo número terminou.
+        return carregandoFoco || focoResolvido !== anotacaoId ? (
           <p className="pu2-carregando">Carregando anotação…</p>
         ) : (
           <div className="pu2-vazio">
@@ -291,18 +315,20 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
 
     if (estado.tela.tipo === 'historico') {
       const ehAtendente = pe === 'atendente';
-      const itens = anotacoes.filter((a) => !((ehAtendente || somenteMinhas) && user?.id && a.criador_id !== user.id));
       return (
-        <ListaAnotacoesV2
+        <ListaServidorV2
           key="historico"
+          chave="historico"
           titulo="Histórico Geral"
           icone="historico"
-          itens={itens}
+          perfilEfetivo={contextoLista.perfilEfetivo}
+          somenteVinculadas={contextoLista.somenteVinculadas}
+          somenteMinhas={ehAtendente || somenteMinhas}
           upjs={estado.upjs}
           rotuloTipo={rotuloTipo}
+          tipos={rotulos.tipos}
           onAbrir={abrirAnotacao}
-          carregando={carregandoLista}
-          ordemCronologica
+          versao={versaoListas}
           extraFiltro={
             ehPerfilGestao(pe) && (
               <label className="pu2-marcacao">

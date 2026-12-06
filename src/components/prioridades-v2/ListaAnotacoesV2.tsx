@@ -1,61 +1,20 @@
 /**
  * Lista de anotações (maquetes 003 e 004): barra de filtro, título com o total
- * e um cartão por anotação.
+ * e um cartão por anotação. Desde o Pacote C (06/12/2026), a lista, o total, a
+ * busca e o filtro de categoria vêm do servidor (prioridades_v2_listar).
  */
-import React, { useMemo, useState } from 'react';
-import type { AnotacaoPrioridade, CategoriaAnotacao, Upj } from '../../types/Prioridades';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { AnotacaoPrioridade, CategoriaAnotacao, PrioridadePerfil, Upj } from '../../types/Prioridades';
 import { STATUS_LABEL } from '../../types/Prioridades';
-import { formatarProcessoCnj, somenteDigitos } from '../../services/prioridadesDjenService';
-import { CATEGORIAS_ANOTACAO, rotuloCategoria } from '../prioridades/prioridadesCategorias';
+import { formatarProcessoCnj } from '../../services/prioridadesDjenService';
+import { listarListaV2, type ChaveListaV2, type RotulosBuscaV2 } from '../../services/prioridadesV2Service';
+import { CATEGORIAS_ANOTACAO } from '../prioridades/prioridadesCategorias';
 import { ehUrgentissima } from '../prioridades/prioridadesListas';
 import { prazoRestante } from '../prioridades/prioridadesUtils';
 import { EtiquetaReiterada, EtiquetaStatus, EtiquetaUrgentissima } from './EtiquetasV2';
 import { Icone } from './Icone';
 import type { NomeIcone } from './icones';
 import { ICONE_CATEGORIA, SIGLA_CATEGORIA, faixaVaras, upjCurta, varaOrdinal } from './prioridadesV2Rotulos';
-
-interface Props {
-  titulo: string;
-  icone: NomeIcone;
-  itens: AnotacaoPrioridade[];
-  upjs: Upj[];
-  rotuloTipo: (codigo: string) => string;
-  onAbrir: (a: AnotacaoPrioridade) => void;
-  carregando: boolean;
-  /** Controle extra na barra de filtro (ex.: "Somente as minhas" no Histórico). */
-  extraFiltro?: React.ReactNode;
-  /** Mantém a ordem do servidor (mais recentes primeiro), sem subir urgentíssimas. */
-  ordemCronologica?: boolean;
-}
-
-/** Texto em que a busca procura: número (com e sem máscara), descrição, tipo, UPJ, Vara, autor etc. */
-function textoDeBusca(a: AnotacaoPrioridade, upj: Upj | null, rotuloTipo: (c: string) => string): string {
-  return [
-    a.processo,
-    formatarProcessoCnj(a.processo),
-    String(a.id),
-    a.descricao_prioridade,
-    rotuloTipo(a.tipo_prioridade),
-    a.descricao_tipo_outros,
-    a.evento_folha,
-    rotuloCategoria(a.categoria),
-    a.categoria ? SIGLA_CATEGORIA[a.categoria as CategoriaAnotacao] : '',
-    upj ? `${upjCurta(upj)} ${faixaVaras(upj) ?? ''}` : '',
-    a.vara ? `${a.vara}ª vara ${a.vara}.ª vara ${a.vara} vara` : '',
-    a.criador_nome,
-    a.nome_solicitante,
-    STATUS_LABEL[a.status],
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
-}
-
-function normalizar(t: string): string {
-  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-}
 
 const CartaoAnotacao: React.FC<{
   a: AnotacaoPrioridade;
@@ -126,37 +85,191 @@ const CartaoAnotacao: React.FC<{
   );
 };
 
+/** Tamanho da página: as listas em andamento são curtas e vêm inteiras; as arquivadas, aos poucos. */
+const PAGINA_ARQUIVADAS = 100;
+const PAGINA_EM_ANDAMENTO = 500;
+const LISTAS_ARQUIVADAS: ChaveListaV2[] = ['aprovadas', 'reprovadas', 'resolvidas', 'rejeitadas', 'historico'];
+
+function tamanhoPagina(chave: ChaveListaV2): number {
+  return LISTAS_ARQUIVADAS.includes(chave) ? PAGINA_ARQUIVADAS : PAGINA_EM_ANDAMENTO;
+}
+
+interface ListaServidorProps {
+  chave: ChaveListaV2;
+  titulo: string;
+  icone: NomeIcone;
+  perfilEfetivo: PrioridadePerfil | null;
+  somenteVinculadas: boolean;
+  /** "Só as que eu anotei" (Histórico Geral). */
+  somenteMinhas?: boolean;
+  upjs: Upj[];
+  rotuloTipo: (codigo: string) => string;
+  /** Rótulos dos tipos, para a busca do servidor. */
+  tipos: Map<string, string>;
+  onAbrir: (a: AnotacaoPrioridade) => void;
+  /** Muda quando algo foi alterado (a lista recarrega do começo). */
+  versao: number;
+  extraFiltro?: React.ReactNode;
+}
+
+/**
+ * Lista montada no servidor (Pacote C, 06/12/2026): a regra é a mesma dos
+ * números do painel, e a busca e a categoria procuram em todas as anotações,
+ * não só nas que já estão na tela.
+ */
+export const ListaServidorV2: React.FC<ListaServidorProps> = ({
+  chave,
+  titulo,
+  icone,
+  perfilEfetivo,
+  somenteVinculadas,
+  somenteMinhas = false,
+  upjs,
+  rotuloTipo,
+  tipos,
+  onAbrir,
+  versao,
+  extraFiltro,
+}) => {
+  const [busca, setBusca] = useState('');
+  const [buscaAplicada, setBuscaAplicada] = useState('');
+  const [categoria, setCategoria] = useState<CategoriaAnotacao | ''>('');
+  const [itens, setItens] = useState<AnotacaoPrioridade[]>([]);
+  const [total, setTotal] = useState(0);
+  const [carregando, setCarregando] = useState(true);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const pedido = useRef(0);
+
+  // Busca com atraso, para não consultar o servidor a cada tecla.
+  useEffect(() => {
+    const t = window.setTimeout(() => setBuscaAplicada(busca.trim()), 350);
+    return () => window.clearTimeout(t);
+  }, [busca]);
+
+  // Textos dos cartões, para a busca achar o que aparece na tela.
+  const rotulos = useMemo<RotulosBuscaV2>(
+    () => ({
+      upj: Object.fromEntries(upjs.map((u) => [u.id, `${upjCurta(u)} ${faixaVaras(u) ?? ''} ${u.nome}`])),
+      tipo: Object.fromEntries(tipos),
+      categoria: Object.fromEntries(
+        CATEGORIAS_ANOTACAO.map((c) => [c.codigo, `${c.label} ${SIGLA_CATEGORIA[c.codigo]}`])
+      ),
+      status: { ...STATUS_LABEL },
+    }),
+    [upjs, tipos]
+  );
+  const rotulosRef = useRef(rotulos);
+  rotulosRef.current = rotulos;
+
+  const filtro = useMemo(
+    () => ({
+      chave,
+      perfilEfetivo,
+      somenteVinculadas,
+      somenteMinhas,
+      busca: buscaAplicada,
+      categoria: categoria || null,
+    }),
+    [chave, perfilEfetivo, somenteVinculadas, somenteMinhas, buscaAplicada, categoria]
+  );
+
+  // Primeira página: ao entrar, ao mudar busca/categoria e após alterações (versao).
+  useEffect(() => {
+    const meu = ++pedido.current;
+    setCarregando(true);
+    setErro(null);
+    void listarListaV2({ ...filtro, rotulos: rotulosRef.current, limite: tamanhoPagina(chave), offset: 0 }).then((r) => {
+      if (meu !== pedido.current) return;
+      if (r.sucesso) {
+        setItens(r.itens);
+        setTotal(r.total);
+      } else {
+        setErro('Não foi possível carregar a lista. Tente o botão Atualizar.');
+      }
+      setCarregando(false);
+    });
+  }, [filtro, chave, versao]);
+
+  const carregarMais = async () => {
+    const meu = pedido.current;
+    setCarregandoMais(true);
+    const r = await listarListaV2({ ...filtro, rotulos: rotulosRef.current, limite: tamanhoPagina(chave), offset: itens.length });
+    if (meu === pedido.current && r.sucesso) {
+      // Evita repetir um cartão se a lista mudou no meio do caminho.
+      setItens((atuais) => {
+        const ids = new Set(atuais.map((a) => a.id));
+        return [...atuais, ...r.itens.filter((a) => !ids.has(a.id))];
+      });
+      setTotal(r.total);
+    }
+    setCarregandoMais(false);
+  };
+
+  return (
+    <ListaAnotacoesV2
+      titulo={titulo}
+      icone={icone}
+      itens={itens}
+      total={total}
+      upjs={upjs}
+      rotuloTipo={rotuloTipo}
+      onAbrir={onAbrir}
+      carregando={carregando}
+      erro={erro}
+      busca={busca}
+      onBusca={setBusca}
+      categoria={categoria}
+      onCategoria={setCategoria}
+      carregandoMais={carregandoMais}
+      onCarregarMais={itens.length < total ? carregarMais : undefined}
+      extraFiltro={extraFiltro}
+    />
+  );
+};
+
+interface Props {
+  titulo: string;
+  icone: NomeIcone;
+  itens: AnotacaoPrioridade[];
+  /** Total da lista no servidor (com a busca e a categoria aplicadas). */
+  total: number;
+  upjs: Upj[];
+  rotuloTipo: (codigo: string) => string;
+  onAbrir: (a: AnotacaoPrioridade) => void;
+  carregando: boolean;
+  erro?: string | null;
+  busca: string;
+  onBusca: (texto: string) => void;
+  categoria: CategoriaAnotacao | '';
+  onCategoria: (c: CategoriaAnotacao | '') => void;
+  carregandoMais?: boolean;
+  /** Presente quando há mais anotações para buscar. */
+  onCarregarMais?: () => void;
+  /** Controle extra na barra de filtro (ex.: "Só as que eu anotei" no Histórico). */
+  extraFiltro?: React.ReactNode;
+}
+
 export const ListaAnotacoesV2: React.FC<Props> = ({
   titulo,
   icone,
   itens,
+  total,
   upjs,
   rotuloTipo,
   onAbrir,
   carregando,
+  erro,
+  busca,
+  onBusca,
+  categoria,
+  onCategoria,
+  carregandoMais = false,
+  onCarregarMais,
   extraFiltro,
-  ordemCronologica = false,
 }) => {
-  const [busca, setBusca] = useState('');
-  const [categoria, setCategoria] = useState<CategoriaAnotacao | ''>('');
-
   const upjPorId = useMemo(() => new Map(upjs.map((u) => [u.id, u])), [upjs]);
-
-  const filtrados = useMemo(() => {
-    const termo = normalizar(busca);
-    const termoDigitos = somenteDigitos(busca);
-    // Urgentíssimas primeiro, depois reiteradas; dentro de cada grupo, a ordem do servidor.
-    const peso = (a: AnotacaoPrioridade) => (ehUrgentissima(a) ? 0 : a.reiterada ? 1 : 2);
-    const ordenados = ordemCronologica ? itens : [...itens].sort((x, y) => peso(x) - peso(y));
-    return ordenados.filter((a) => {
-      if (categoria && a.categoria !== categoria) return false;
-      if (!termo) return true;
-      const texto = textoDeBusca(a, a.upj_id ? upjPorId.get(a.upj_id) ?? null : null, rotuloTipo);
-      // Número de processo digitado em parte, com ou sem pontuação.
-      if (termoDigitos.length >= 4 && a.processo.includes(termoDigitos)) return true;
-      return termo.split(/\s+/).every((p) => texto.includes(p));
-    });
-  }, [itens, busca, categoria, upjPorId, rotuloTipo, ordemCronologica]);
+  const filtrando = Boolean(busca.trim() || categoria);
 
   return (
     <div>
@@ -165,14 +278,14 @@ export const ListaAnotacoesV2: React.FC<Props> = ({
           className="pu2-entrada"
           type="search"
           value={busca}
-          onChange={(e) => setBusca(e.target.value)}
+          onChange={(e) => onBusca(e.target.value)}
           placeholder="Filtrar por número de processo, descrição, detalhes, UPJ, Vara etc."
           aria-label="Filtrar anotações"
         />
         <select
           className="pu2-selecao"
           value={categoria}
-          onChange={(e) => setCategoria(e.target.value as CategoriaAnotacao | '')}
+          onChange={(e) => onCategoria(e.target.value as CategoriaAnotacao | '')}
           aria-label="Filtrar por categoria"
         >
           <option value="">Todas as categorias</option>
@@ -190,29 +303,50 @@ export const ListaAnotacoesV2: React.FC<Props> = ({
           <Icone nome={icone} tamanho="0.9em" />
           {titulo}
           <span className="pu2-titulo-total">
-            (<span>{filtrados.length}</span>)
+            (<span>{carregando && itens.length === 0 ? '…' : total}</span>)
           </span>
         </h2>
       </div>
 
-      {carregando && itens.length === 0 ? (
+      {erro ? (
+        <div className="pu2-caixa pu2-caixa-erro" role="alert">
+          {erro}
+        </div>
+      ) : carregando && itens.length === 0 ? (
         <p className="pu2-carregando">Carregando anotações…</p>
-      ) : filtrados.length === 0 ? (
+      ) : itens.length === 0 ? (
         <div className="pu2-vazio">
-          {busca || categoria ? 'Nenhuma anotação encontrada com esse filtro.' : 'Nenhuma anotação nesta lista.'}
+          {filtrando ? 'Nenhuma anotação encontrada com esse filtro.' : 'Nenhuma anotação nesta lista.'}
         </div>
       ) : (
-        <div className="pu2-cartoes">
-          {filtrados.map((a) => (
-            <CartaoAnotacao
-              key={a.id}
-              a={a}
-              upj={a.upj_id ? upjPorId.get(a.upj_id) ?? null : null}
-              rotuloTipo={rotuloTipo}
-              onAbrir={onAbrir}
-            />
-          ))}
-        </div>
+        <>
+          <div className={`pu2-cartoes${carregando ? ' pu2-cartoes-atualizando' : ''}`} aria-busy={carregando}>
+            {itens.map((a) => (
+              <CartaoAnotacao
+                key={a.id}
+                a={a}
+                upj={a.upj_id ? upjPorId.get(a.upj_id) ?? null : null}
+                rotuloTipo={rotuloTipo}
+                onAbrir={onAbrir}
+              />
+            ))}
+          </div>
+          {onCarregarMais && (
+            <div className="pu2-carregar-mais">
+              <span>
+                Mostrando {itens.length} de {total}
+              </span>
+              <button
+                type="button"
+                className="pu2-botao pu2-botao-secundario"
+                onClick={onCarregarMais}
+                disabled={carregandoMais}
+              >
+                {carregandoMais ? 'Carregando…' : 'Carregar mais'}
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

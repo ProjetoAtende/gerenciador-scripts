@@ -122,7 +122,8 @@ export const DesignacoesV2: React.FC<Props> = ({ perfilEfetivo, perfil, ehAdmin,
     try {
       const [resDesignacoes, resAnotacoes, resPerfis] = await Promise.all([
         listarDesignacoes(),
-        listarAnotacoes({ limite: 300 }),
+        // Só o que aguarda conferência: a fila é curta e vem inteira (antes, só as 300 mais recentes).
+        listarAnotacoes({ status: ['gestor-conferencia'], limite: 1000 }),
         listarPerfisBase(),
       ]);
       if (!resDesignacoes.sucesso) {

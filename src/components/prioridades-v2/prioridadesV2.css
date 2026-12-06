@@ -1889,3 +1889,10 @@
   flex-direction: column;
   gap: 12px;
 }
+.pu2-est-tabela .pu2-est-destaque {
+  background: #fdf3e8;
+  font-weight: 800;
+}
+.pu2-est-tabela th.pu2-est-destaque {
+  background: #f8e3cc;
+}

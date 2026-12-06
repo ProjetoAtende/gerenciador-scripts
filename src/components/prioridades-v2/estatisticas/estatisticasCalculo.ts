@@ -7,10 +7,13 @@
 import type {
   AnotacaoEstatistica,
   AtendimentosMes,
+  DestinoCriada,
   FatoEstatistica,
   LinhaMensal,
   TipoFato,
 } from '../../../services/prioridadesEstatisticasService';
+import { rotuloCategoria } from '../../prioridades/prioridadesCategorias';
+import type { CategoriaAnotacao } from '../../prioridades/prioridadesCategorias';
 
 /**
  * Cores das séries, tiradas das etiquetas do app (pedido do Celso em 06/12/2026).
@@ -103,6 +106,67 @@ export function porAtendente(itens: ItemFato[]): LinhaRanking[] {
 
 export function porTipo(itens: ItemFato[], rotuloTipo: (codigo: string) => string): LinhaRanking[] {
   return ranquear(itens, ({ anotacao: a }) => ({ chave: a.tipo_prioridade, rotulo: rotuloTipo(a.tipo_prioridade) }));
+}
+
+/** Por categoria (MLE, Sisbajud...); sem categoria vira "Sem categoria". */
+export function porCategoria(itens: ItemFato[]): LinhaRanking[] {
+  return ranquear(itens, ({ anotacao: a }) =>
+    a.categoria
+      ? { chave: a.categoria, rotulo: rotuloCategoria(a.categoria as CategoriaAnotacao) }
+      : { chave: 'sem-categoria', rotulo: 'Sem categoria' }
+  );
+}
+
+export type TaxaAtendente = 'aprovada' | 'devolvida' | 'reprovada' | 'em_conferencia';
+
+export interface LinhaTaxas {
+  chave: string;
+  rotulo: string;
+  complemento?: string;
+  /** Anotações criadas no período que passaram pela conferência. */
+  criadas: number;
+  aprovada: number;
+  devolvida: number;
+  reprovada: number;
+  /** Ainda sem aprovação nem reprovação (em conferência ou devolvida aguardando resposta). */
+  em_conferencia: number;
+}
+
+/**
+ * "Por atendente (%)": das anotações que cada pessoa criou no período (e que foram à
+ * conferência), quantas foram aprovadas, devolvidas e reprovadas até hoje. As taxas
+ * não somam 100%: uma anotação devolvida e depois aprovada conta nas duas.
+ */
+export function taxasPorAtendente(coorte: DestinoCriada[], porId: Map<number, AnotacaoEstatistica>): LinhaTaxas[] {
+  const mapa = new Map<string, LinhaTaxas>();
+  for (const c of coorte) {
+    const a = porId.get(c.anotacao_id);
+    if (!a) continue;
+    const chave = a.criador_id ?? `nome:${a.criador_nome ?? '?'}`;
+    const linha = mapa.get(chave) ?? {
+      chave,
+      rotulo: a.criador_nome?.trim() || 'Sem nome',
+      complemento: a.criador_perfil ? PERFIL_ROTULO[a.criador_perfil] ?? a.criador_perfil : undefined,
+      criadas: 0,
+      aprovada: 0,
+      devolvida: 0,
+      reprovada: 0,
+      em_conferencia: 0,
+    };
+    linha.criadas += 1;
+    if (c.aprovada) linha.aprovada += 1;
+    if (c.devolvida) linha.devolvida += 1;
+    if (c.reprovada) linha.reprovada += 1;
+    if (!c.aprovada && !c.reprovada) linha.em_conferencia += 1;
+    mapa.set(chave, linha);
+  }
+  return [...mapa.values()];
+}
+
+/** Ordena pela taxa escolhida (maior primeiro); empate: quem criou mais. */
+export function ordenarTaxas(linhas: LinhaTaxas[], taxa: TaxaAtendente): LinhaTaxas[] {
+  const pct = (l: LinhaTaxas) => (l.criadas > 0 ? l[taxa] / l.criadas : 0);
+  return [...linhas].sort((a, b) => pct(b) - pct(a) || b.criadas - a.criadas || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
 }
 
 /**

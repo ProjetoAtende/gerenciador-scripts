@@ -53,10 +53,20 @@ export interface AtendimentosMes {
   quantidade: number;
 }
 
+/** Destino, até hoje, de uma anotação criada no período que passou pela conferência. */
+export interface DestinoCriada {
+  anotacao_id: number;
+  aprovada: boolean;
+  devolvida: boolean;
+  reprovada: boolean;
+}
+
 export interface DadosPeriodo {
   eventos: FatoEstatistica[];
   anotacoes: AnotacaoEstatistica[];
   atendimentos: AtendimentosMes[];
+  /** Base do "Por atendente (%)" (pedido da Dra. Paula em 06/12/2026). */
+  coorte: DestinoCriada[];
 }
 
 export interface LinhaMensal {
@@ -96,6 +106,7 @@ export function carregarPeriodo(inicio: string, fim: string): Promise<Resposta<D
     eventos: ((r.eventos ?? []) as FatoEstatistica[]).map((e) => ({ ...e, horas: num(e.horas), horas_leitura: num(e.horas_leitura) })),
     anotacoes: (r.anotacoes ?? []) as AnotacaoEstatistica[],
     atendimentos: (r.atendimentos ?? []) as AtendimentosMes[],
+    coorte: (r.coorte ?? []) as DestinoCriada[],
   }));
 }
 

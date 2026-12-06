@@ -3,7 +3,7 @@ import React from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatarProcessoCnj } from '../../../services/prioridadesDjenService';
 import { STATUS_LABEL } from '../../../types/Prioridades';
-import type { ItemFato, LinhaRanking } from './estatisticasCalculo';
+import type { ItemFato, LinhaRanking, LinhaTaxas, TaxaAtendente } from './estatisticasCalculo';
 import { COR_UNICA, formatarDataHora, formatarDuracao, formatarNumero, formatarPercentual, percentual } from './estatisticasCalculo';
 
 
@@ -71,11 +71,15 @@ export const Secao: React.FC<{ titulo: string; ajuda?: React.ReactNode; children
   </section>
 );
 
-/** Barras horizontais: uma barra por pessoa, tipo, UPJ ou Vara (cabe o nome inteiro). */
-export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: string; limite?: number }> = ({
+/**
+ * Barras horizontais: uma barra por pessoa, tipo, categoria, UPJ ou Vara (cabe o nome inteiro).
+ * Com `percentual`, os valores são de 0 a 100 e o eixo vai até 100%.
+ */
+export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: string; limite?: number; percentual?: boolean }> = ({
   linhas,
   rotuloValor,
   limite = 25,
+  percentual: emPercentual = false,
 }) => {
   const dados = linhas.slice(0, limite).map((l) => ({ rotulo: l.rotulo, n: l.n }));
   if (dados.length === 0) return null;
@@ -86,7 +90,14 @@ export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: str
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }} barCategoryGap={6}>
           <CartesianGrid horizontal={false} stroke="#e6e6e6" />
-          <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: '#5b5a5a' }} stroke="#c6c6c6" />
+          <XAxis
+            type="number"
+            allowDecimals={emPercentual}
+            domain={emPercentual ? [0, 100] : undefined}
+            unit={emPercentual ? '%' : undefined}
+            tick={{ fontSize: 12, fill: '#5b5a5a' }}
+            stroke="#c6c6c6"
+          />
           <YAxis
             type="category"
             dataKey="rotulo"
@@ -97,7 +108,7 @@ export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: str
           />
           <Tooltip
             cursor={{ fill: 'rgba(0,0,0,0.04)' }}
-            formatter={(v: number) => [formatarNumero(v), rotuloValor]}
+            formatter={(v: number) => [emPercentual ? formatarPercentual(v) : formatarNumero(v), rotuloValor]}
             contentStyle={{ borderRadius: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}
           />
           <Bar
@@ -107,7 +118,12 @@ export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: str
             radius={[0, 4, 4, 0]}
             maxBarSize={22}
             isAnimationActive={false}
-            label={{ position: 'right', fontSize: 12, fill: '#1e1e1e' }}
+            label={{
+              position: 'right',
+              fontSize: 12,
+              fill: '#1e1e1e',
+              formatter: (v: number) => (emPercentual ? formatarPercentual(v) : formatarNumero(v)),
+            }}
           />
         </BarChart>
       </ResponsiveContainer>
@@ -151,6 +167,81 @@ export const TabelaRanking: React.FC<{ linhas: LinhaRanking[]; rotuloLinha: stri
             <td>Total</td>
             <td className="num">{formatarNumero(total)}</td>
             <td className="num">{total > 0 ? '100%' : '—'}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+};
+
+const ROTULO_TAXA: Record<TaxaAtendente, string> = {
+  aprovada: 'Aprovadas',
+  devolvida: 'Devolvidas',
+  reprovada: 'Reprovadas',
+  em_conferencia: 'Ainda em conferência',
+};
+
+/** "Por atendente (%)": todas as taxas lado a lado, com a escolhida em destaque. */
+export const TabelaTaxas: React.FC<{ linhas: LinhaTaxas[]; destaque: TaxaAtendente }> = ({ linhas, destaque }) => {
+  const total = linhas.reduce(
+    (t, l) => ({
+      criadas: t.criadas + l.criadas,
+      aprovada: t.aprovada + l.aprovada,
+      devolvida: t.devolvida + l.devolvida,
+      reprovada: t.reprovada + l.reprovada,
+      em_conferencia: t.em_conferencia + l.em_conferencia,
+    }),
+    { criadas: 0, aprovada: 0, devolvida: 0, reprovada: 0, em_conferencia: 0 }
+  );
+  const celula = (n: number, base: number) => (
+    <>
+      {formatarPercentual(percentual(n, base))}
+      <span className="pu2-ajuda"> ({formatarNumero(n)})</span>
+    </>
+  );
+  const taxas: TaxaAtendente[] = ['aprovada', 'devolvida', 'reprovada', 'em_conferencia'];
+  return (
+    <div className="pu2-tabela-moldura pu2-est-rolagem">
+      <table className="pu2-tabela pu2-est-tabela">
+        <thead>
+          <tr>
+            <th className="num">#</th>
+            <th>Quem criou</th>
+            <th className="num">Criadas no período</th>
+            {taxas.map((t) => (
+              <th key={t} className={`num${t === destaque ? ' pu2-est-destaque' : ''}`}>
+                {ROTULO_TAXA[t]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l, i) => (
+            <tr key={l.chave}>
+              <td className="num">{i + 1}</td>
+              <td>
+                {l.rotulo}
+                {l.complemento && <span className="pu2-ajuda"> · {l.complemento}</span>}
+              </td>
+              <td className="num">{formatarNumero(l.criadas)}</td>
+              {taxas.map((t) => (
+                <td key={t} className={`num${t === destaque ? ' pu2-est-destaque' : ''}`}>
+                  {celula(l[t], l.criadas)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td />
+            <td>Todos</td>
+            <td className="num">{formatarNumero(total.criadas)}</td>
+            {taxas.map((t) => (
+              <td key={t} className={`num${t === destaque ? ' pu2-est-destaque' : ''}`}>
+                {celula(total[t], total.criadas)}
+              </td>
+            ))}
           </tr>
         </tfoot>
       </table>

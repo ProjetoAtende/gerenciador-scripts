@@ -11,6 +11,7 @@ import {
   type ItemFato,
   type LinhaRanking,
   percentual,
+  porCategoria,
   porTipo,
   porVara,
   resumoTempo,
@@ -30,6 +31,13 @@ const METRICAS: { chave: Metrica; titulo: string; plural: string; data: string }
 ];
 const METRICAS_RANKING = METRICAS.slice(0, 4) as { chave: MetricaRanking; titulo: string; plural: string; data: string }[];
 
+type VisaoUpj = 'lista' | 'categoria' | 'tipo';
+const VISOES_UPJ: { chave: VisaoUpj; rotulo: string }[] = [
+  { chave: 'lista', rotulo: 'Listar todas' },
+  { chave: 'categoria', rotulo: 'Por categoria' },
+  { chave: 'tipo', rotulo: 'Por tipo' },
+];
+
 export interface UpjEstatistica {
   id: string;
   rotulo: string;
@@ -46,7 +54,7 @@ interface Props {
 }
 
 export const AbaUpjPeriodo: React.FC<Props> = ({ dados, porId, upjs, rotuloUpj, rotuloTipo }) => {
-  const [detalhe, setDetalhe] = useState<{ metrica: Metrica; visao: 'lista' | 'tipo' } | null>(null);
+  const [detalhe, setDetalhe] = useState<{ metrica: Metrica; visao: VisaoUpj } | null>(null);
   const [rankingPor, setRankingPor] = useState<'upj' | 'vara'>('upj');
   const [ordenarPor, setOrdenarPor] = useState<MetricaRanking>('encaminhada');
   const [varasDe, setVarasDe] = useState<{ upjId: string; metrica: MetricaRanking } | null>(null);
@@ -139,10 +147,11 @@ export const AbaUpjPeriodo: React.FC<Props> = ({ dados, porId, upjs, rotuloUpj, 
                   : 'base dos percentuais'
                 : `${formatarPercentual(percentual(itens[x.chave].length, base))} das encaminhadas`
             }
-            botoes={(['lista', 'tipo'] as const).map((v) => ({
-              rotulo: v === 'lista' ? 'Listar todas' : 'Por tipo',
-              ativo: detalhe?.metrica === x.chave && detalhe.visao === v,
-              onClick: () => setDetalhe((d) => (d && d.metrica === x.chave && d.visao === v ? null : { metrica: x.chave, visao: v })),
+            botoes={VISOES_UPJ.map((v) => ({
+              rotulo: v.rotulo,
+              ativo: detalhe?.metrica === x.chave && detalhe.visao === v.chave,
+              onClick: () =>
+                setDetalhe((d) => (d && d.metrica === x.chave && d.visao === v.chave ? null : { metrica: x.chave, visao: v.chave })),
             }))}
           />
         ))}
@@ -154,7 +163,7 @@ export const AbaUpjPeriodo: React.FC<Props> = ({ dados, porId, upjs, rotuloUpj, 
 
       {detalhe && m && (
         <PainelDetalhe
-          titulo={`${m.plural} · ${detalhe.visao === 'lista' ? 'listar todas' : 'por tipo'}`}
+          titulo={`${m.plural} · ${VISOES_UPJ.find((v) => v.chave === detalhe.visao)!.rotulo.toLowerCase()}`}
           subtitulo={`${formatarNumero(itens[m.chave].length)} anotação(ões) no período`}
           onFechar={() => setDetalhe(null)}
         >
@@ -162,11 +171,12 @@ export const AbaUpjPeriodo: React.FC<Props> = ({ dados, porId, upjs, rotuloUpj, 
             <TabelaFatos itens={itens[m.chave]} rotuloUpj={rotuloUpj} rotuloTipo={rotuloTipo} rotuloData={m.data} />
           ) : (
             (() => {
-              const linhas = porTipo(itens[m.chave], rotuloTipo);
+              const porCat = detalhe.visao === 'categoria';
+              const linhas = porCat ? porCategoria(itens[m.chave]) : porTipo(itens[m.chave], rotuloTipo);
               return (
                 <>
                   <GraficoRanking linhas={linhas} rotuloValor={m.titulo} />
-                  <TabelaRanking linhas={linhas} rotuloLinha="Tipo da prioridade ou urgência" rotuloValor={m.titulo} />
+                  <TabelaRanking linhas={linhas} rotuloLinha={porCat ? 'Categoria' : 'Tipo da prioridade ou urgência'} rotuloValor={m.titulo} />
                 </>
               );
             })()

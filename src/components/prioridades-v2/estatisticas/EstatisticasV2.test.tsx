@@ -84,6 +84,10 @@ const periodo: DadosPeriodo = {
     fato(1, 'resposta_upj', { detalhe: 'resolvida', horas: 20, horas_leitura: 2 }),
   ],
   atendimentos: [],
+  coorte: [
+    { anotacao_id: 1, aprovada: true, devolvida: false, reprovada: false },
+    { anotacao_id: 2, aprovada: true, devolvida: true, reprovada: false },
+  ],
 } as unknown as DadosPeriodo;
 
 const mensal: DadosMensais = {
@@ -126,6 +130,21 @@ describe('EstatisticasV2', { timeout: 20000 }, () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Por tipo' })[2]);
     expect(screen.getAllByText('Prazo excedido').length).toBeGreaterThan(0);
 
+    // Ordem dos botões pedida pela Dra. Paula.
+    const cartaoAprovadas = screen.getAllByRole('button', { name: 'Por tipo' })[2].parentElement!;
+    expect([...cartaoAprovadas.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Listar todas',
+      'Por atendente',
+      'Por atendente (%)',
+      'Por categoria',
+      'Por tipo',
+    ]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Por categoria' })[2]);
+    expect(screen.getAllByText('MLE').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Por atendente (%)' })[2]);
+    expect(screen.getByText('Ainda em conferência')).toBeTruthy();
+    expect(screen.getAllByText('100,0%').length).toBeGreaterThan(0);
+
     fireEvent.change(screen.getByLabelText('Atendimentos resolvidos no período'), { target: { value: '200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Calcular' }));
     expect(screen.getAllByText('1,0%').length).toBe(2); // 2 criadas e 2 aprovadas em 200 atendimentos
@@ -135,12 +154,28 @@ describe('EstatisticasV2', { timeout: 20000 }, () => {
     montar();
     await waitFor(() => expect(screen.getByText('Encaminhadas')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Excel' }));
-    expect(xlsx.planilhas.map((p) => p.nome)).toEqual(['Resumo', 'Por atendente', 'Por tipo', 'Por UPJ', 'Por Vara', 'Tempo por UPJ', 'Dados']);
+    expect(xlsx.planilhas.map((p) => p.nome)).toEqual([
+      'Resumo',
+      'Por atendente',
+      'Por atendente (%)',
+      'Por categoria',
+      'Por tipo',
+      'Por UPJ',
+      'Por Vara',
+      'Tempo por UPJ',
+      'Dados',
+    ]);
     expect(xlsx.arquivo).toMatch(/^estatisticas-prioridades_\d{4}-\d{2}-\d{2}_a_\d{4}-\d{2}-\d{2}\.xlsx$/);
     const resumo = xlsx.planilhas[0].linhas;
     expect(resumo).toContainEqual(['Anotações encaminhadas', 3]);
     expect(resumo).toContainEqual(['Tempo médio de conferência (h)', 7]);
-    expect(xlsx.planilhas[6].linhas).toHaveLength(1 + periodo.eventos.length);
+    expect(xlsx.planilhas[8].linhas).toHaveLength(1 + periodo.eventos.length);
+    // Por atendente (%): Mônica criou 1 (aprovada); Ricardo criou 1 (devolvida e depois aprovada).
+    expect(xlsx.planilhas[2].linhas.slice(1)).toEqual([
+      ['Mônica', 'Atendente', 1, 100, 0, 0, 0],
+      ['Ricardo', 'Atendente', 1, 100, 100, 0, 0],
+    ]);
+    expect(xlsx.planilhas[3].linhas[1]).toEqual(['MLE', 2, 1, 2, 0, 3, 1, 0, 0]); // as 3 anotações são de MLE
   });
 
   it('aba mensal carrega o intervalo de meses e mostra a tabela por mês', async () => {

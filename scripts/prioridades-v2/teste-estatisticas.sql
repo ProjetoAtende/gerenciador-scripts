@@ -174,5 +174,27 @@ BEGIN
   IF (v_r->>'sucesso')::boolean THEN RAISE EXCEPTION '6d falhou: Atendente gravou'; END IF;
   v_ok := array_append(v_ok, '6 Atendimentos: Gestor grava mês encerrado, não grava o mês corrente, apaga com vazio; Atendente não grava');
 
+  -- ── 7: destino das criadas no período (base do "Por atendente (%)") ──
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', (SELECT id FROM users WHERE email = 'gestor.teste@example.com'), 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  v_r := public.prioridades_v2_estatisticas_periodo('2026-11-01', '2026-11-30');
+  RESET ROLE;
+  SELECT count(DISTINCT anotacao_id) INTO v_esperado FROM prioridades_anotacoes_historico
+   WHERE status_anterior IS NULL AND evento = 'criacao' AND status_novo <> 'upj-pendente' AND criado_em >= v_ini AND criado_em < v_fim;
+  IF jsonb_array_length(v_r->'coorte') <> v_esperado THEN
+    RAISE EXCEPTION '7a falhou: coorte % ≠ criadas não diretas %', jsonb_array_length(v_r->'coorte'), v_esperado;
+  END IF;
+  SELECT count(*) INTO v_n FROM jsonb_array_elements(v_r->'coorte') c
+   WHERE (c->>'aprovada')::boolean <> EXISTS (SELECT 1 FROM prioridades_anotacoes a WHERE a.id = (c->>'anotacao_id')::bigint
+                                               AND a.status::text LIKE 'upj-%')
+      OR (c->>'reprovada')::boolean <> EXISTS (SELECT 1 FROM prioridades_anotacoes a WHERE a.id = (c->>'anotacao_id')::bigint
+                                                AND a.status = 'gestor-rejeitada');
+  IF v_n <> 0 THEN RAISE EXCEPTION '7b falhou: % anotações com destino diferente da situação atual', v_n; END IF;
+  v_ok := array_append(v_ok, format('7 Criadas em novembro que foram à conferência: %s; aprovadas %s, devolvidas %s, reprovadas %s (até hoje)',
+    v_esperado,
+    (SELECT count(*) FROM jsonb_array_elements(v_r->'coorte') c WHERE (c->>'aprovada')::boolean),
+    (SELECT count(*) FROM jsonb_array_elements(v_r->'coorte') c WHERE (c->>'devolvida')::boolean),
+    (SELECT count(*) FROM jsonb_array_elements(v_r->'coorte') c WHERE (c->>'reprovada')::boolean)));
+
   RAISE EXCEPTION 'RESULTADO (tudo desfeito): % testes OK%', cardinality(v_ok), E'\n - ' || array_to_string(v_ok, E'\n - ');
 END $$;

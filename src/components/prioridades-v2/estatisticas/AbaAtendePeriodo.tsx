@@ -1,22 +1,25 @@
 /** Aba "TJSP Atende · Período": criadas, devolvidas, aprovadas, reprovadas e tempo de conferência. */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { AnotacaoEstatistica, DadosPeriodo } from '../../../services/prioridadesEstatisticasService';
-import { CartaoMetrica, GraficoRanking, PainelDetalhe, Secao, TabelaFatos, TabelaRanking } from './componentes';
+import { CartaoMetrica, GraficoRanking, PainelDetalhe, Secao, TabelaFatos, TabelaRanking, TabelaTaxas } from './componentes';
 import {
   atendimentosDoPeriodo,
   formatarDuracao,
   formatarNumero,
   formatarPercentual,
   itensDoTipo,
+  ordenarTaxas,
   percentual,
   porAtendente,
+  porCategoria,
   porTipo,
   resumoTempo,
   rotuloMes,
+  taxasPorAtendente,
 } from './estatisticasCalculo';
 
 type Metrica = 'criada' | 'devolvida' | 'aprovada' | 'reprovada';
-type Visao = 'lista' | 'atendente' | 'tipo';
+type Visao = 'lista' | 'atendente' | 'atendente-pct' | 'categoria' | 'tipo';
 
 const METRICAS: { chave: Metrica; titulo: string; plural: string; data: string }[] = [
   { chave: 'criada', titulo: 'Criadas', plural: 'Anotações criadas', data: 'Criada em' },
@@ -25,9 +28,12 @@ const METRICAS: { chave: Metrica; titulo: string; plural: string; data: string }
   { chave: 'reprovada', titulo: 'Reprovadas', plural: 'Anotações reprovadas', data: 'Reprovada em' },
 ];
 
+// Ordem pedida pela Dra. Paula (06/12/2026).
 const VISOES: { chave: Visao; rotulo: string }[] = [
   { chave: 'lista', rotulo: 'Listar todas' },
   { chave: 'atendente', rotulo: 'Por atendente' },
+  { chave: 'atendente-pct', rotulo: 'Por atendente (%)' },
+  { chave: 'categoria', rotulo: 'Por categoria' },
   { chave: 'tipo', rotulo: 'Por tipo' },
 ];
 
@@ -64,6 +70,7 @@ export const AbaAtendePeriodo: React.FC<Props> = ({
     [dados, porId]
   );
   const diretas = useMemo(() => itens.criada.filter((i) => i.fato.detalhe === 'direta').length, [itens]);
+  const taxas = useMemo(() => taxasPorAtendente(dados.coorte, porId), [dados.coorte, porId]);
 
   const conferencias = useMemo(() => itensDoTipo(dados.eventos, porId, 'conferencia'), [dados, porId]);
   const tempoConf = useMemo(() => resumoTempo(conferencias.map((i) => i.fato.horas)), [conferencias]);
@@ -117,7 +124,11 @@ export const AbaAtendePeriodo: React.FC<Props> = ({
       {detalhe && m && (
         <PainelDetalhe
           titulo={`${m.plural} · ${VISOES.find((v) => v.chave === detalhe.visao)!.rotulo.toLowerCase()}`}
-          subtitulo={`${formatarNumero(itens[m.chave].length)} anotação(ões) no período`}
+          subtitulo={
+            detalhe.visao === 'atendente-pct' && m.chave !== 'criada'
+              ? `Base: ${formatarNumero(dados.coorte.length)} anotação(ões) criadas no período que foram à conferência`
+              : `${formatarNumero(itens[m.chave].length)} anotação(ões) no período`
+          }
           onFechar={() => setDetalhe(null)}
         >
           {detalhe.visao === 'lista' && (
@@ -129,6 +140,47 @@ export const AbaAtendePeriodo: React.FC<Props> = ({
               <>
                 <GraficoRanking linhas={linhas} rotuloValor={m.titulo} />
                 <TabelaRanking linhas={linhas} rotuloLinha="Quem criou" rotuloValor={m.titulo} />
+              </>
+            );
+          })()}
+          {detalhe.visao === 'atendente-pct' && m.chave === 'criada' && (() => {
+            // Em "Criadas", o percentual é a participação de cada pessoa no total criado.
+            const linhas = porAtendente(itens.criada);
+            const total = itens.criada.length;
+            return (
+              <>
+                <p className="pu2-ajuda">Participação de cada pessoa no total de anotações criadas no período.</p>
+                <GraficoRanking linhas={linhas.map((l) => ({ ...l, n: percentual(l.n, total) ?? 0 }))} rotuloValor="Participação" percentual />
+                <TabelaRanking linhas={linhas} rotuloLinha="Quem criou" rotuloValor="Criadas" />
+              </>
+            );
+          })()}
+          {detalhe.visao === 'atendente-pct' && m.chave !== 'criada' && (() => {
+            const taxa = m.chave as 'aprovada' | 'devolvida' | 'reprovada';
+            const linhas = ordenarTaxas(taxas, taxa);
+            return (
+              <>
+                <p className="pu2-ajuda">
+                  Das anotações que cada pessoa criou no período e que foram à conferência, quantas foram{' '}
+                  {m.titulo.toLowerCase()} até hoje. As diretas do Gestor ficam fora. As taxas não somam 100%: uma
+                  anotação devolvida e depois aprovada conta nas duas. Repare na quantidade criada: com poucas
+                  anotações, uma só já muda muito o percentual.
+                </p>
+                <GraficoRanking
+                  linhas={linhas.map((l) => ({ chave: l.chave, rotulo: l.rotulo, n: percentual(l[taxa], l.criadas) ?? 0 }))}
+                  rotuloValor={`% ${m.titulo.toLowerCase()}`}
+                  percentual
+                />
+                <TabelaTaxas linhas={linhas} destaque={taxa} />
+              </>
+            );
+          })()}
+          {detalhe.visao === 'categoria' && (() => {
+            const linhas = porCategoria(itens[m.chave]);
+            return (
+              <>
+                <GraficoRanking linhas={linhas} rotuloValor={m.titulo} />
+                <TabelaRanking linhas={linhas} rotuloLinha="Categoria" rotuloValor={m.titulo} />
               </>
             );
           })()}

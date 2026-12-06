@@ -13,11 +13,13 @@ import {
   itensDoTipo,
   percentual,
   porAtendente,
+  porCategoria,
   porTipo,
   resumoTempo,
   rotuloMes,
   serieMensal,
   tempoMedioMensal,
+  taxasPorAtendente,
   tempoPorUpj,
 } from './estatisticasCalculo';
 
@@ -81,6 +83,7 @@ function linhasDados(dados: DadosPeriodo, ctx: ContextoRelatorio): (string | num
 
 function planilhasPeriodo(dados: DadosPeriodo, ctx: ContextoRelatorio): [string, (string | number | boolean)[][]][] {
   const porId = indexarAnotacoes(dados.anotacoes);
+  const periodoCoorte = dados.coorte ?? [];
   const n = (tipo: Parameters<typeof itensDoTipo>[2]) => itensDoTipo(dados.eventos, porId, tipo);
   const criadas = n('criada');
   const aprovadas = n('aprovada');
@@ -159,6 +162,32 @@ function planilhasPeriodo(dados: DadosPeriodo, ctx: ContextoRelatorio): [string,
     })(),
   ];
 
+  // Por categoria: as oito contagens lado a lado.
+  const metricasCat = ['criada', 'devolvida', 'aprovada', 'reprovada', 'encaminhada', 'resolvida', 'retornada', 'rejeitada'] as const;
+  const cats = new Map<string, Record<string, number>>();
+  for (const m of metricasCat) {
+    for (const l of porCategoria(n(m))) {
+      const v = cats.get(l.rotulo) ?? {};
+      v[m] = l.n;
+      cats.set(l.rotulo, v);
+    }
+  }
+  const porCat = [
+    ['Categoria', 'Criadas', 'Devolvidas', 'Aprovadas', 'Reprovadas', 'Encaminhadas', 'Resolvidas', 'Retornadas', 'Rejeitadas'],
+    ...[...cats.entries()]
+      .map(([rotulo, v]) => [rotulo, ...metricasCat.map((m) => v[m] ?? 0)])
+      .sort((a, b) => Number(b[1]) - Number(a[1])),
+  ];
+
+  // Por atendente (%): destino, até hoje, das criadas no período que foram à conferência.
+  const pctDe = (parte: number, base: number) => dec(percentual(parte, base), 1);
+  const porAtendPct = [
+    ['Quem criou', 'Perfil', 'Criadas no período (foram à conferência)', 'Aprovadas (%)', 'Devolvidas (%)', 'Reprovadas (%)', 'Ainda em conferência (%)'],
+    ...taxasPorAtendente(periodoCoorte, porId)
+      .sort((a, b) => b.criadas - a.criadas)
+      .map((l) => [l.rotulo, l.complemento ?? '', l.criadas, pctDe(l.aprovada, l.criadas), pctDe(l.devolvida, l.criadas), pctDe(l.reprovada, l.criadas), pctDe(l.em_conferencia, l.criadas)]),
+  ];
+
   const metricasUpj = ['encaminhada', 'resolvida', 'retornada', 'rejeitada'] as const;
   const contaPor = (chave: (i: ReturnType<typeof n>[number]) => string) => {
     const mapa = new Map<string, Record<string, number>>();
@@ -199,6 +228,8 @@ function planilhasPeriodo(dados: DadosPeriodo, ctx: ContextoRelatorio): [string,
   return [
     ['Resumo', resumo],
     ['Por atendente', porAtend],
+    ['Por atendente (%)', porAtendPct],
+    ['Por categoria', porCat],
     ['Por tipo', tipos],
     ['Por UPJ', porUpjPlan],
     ['Por Vara', porVaraPlan],

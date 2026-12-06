@@ -44,7 +44,8 @@ produção antes do merge.
 | #4 | `b1dfe56` | 28/11 | Correções para o uso oficial (Pacote A): anotações de todos nos 120 dias com "Ver anotação"; sem rodízio na UPJ; motivo real no lugar do texto de aceite; quadro dos 120 dias na conferência; prazo de 24 h em dias com expediente (v1 também) |
 | #5 | `ca3ff90` | 28/11 | Gerenciador (Pacote B): nome editado não volta mais; card da v1 obedece às permissões até para Admin |
 | #6 | `c3869e5` | 06/12 | **Pacote C**: listas e contadores calculados no servidor (ver abaixo) |
-| #8 | (este PR) | 06/12 | **Estatísticas** para o Gestor (ver abaixo) |
+| #8 | `09a7945` | 06/12 | **Estatísticas** para o Gestor (ver abaixo) |
+| #9 | (este PR) | 06/12 | Estatísticas: "Por categoria" e "Por atendente (%)" (pedido da Dra. Paula) |
 
 Em 28/11/2026 também foram excluídas da produção as 68 anotações de teste que não eram da
 UPJ IX. O backup em JSON ficou fora do repositório.
@@ -139,8 +140,17 @@ devolve as contagens por mês e UPJ.
   (daltonismo e contraste);
 - violeta só na 5.ª série das UPJs, quando as cores do app se esgotam.
 
+**Ajustes pedidos pela Dra. Paula (06/12/2026, migration `20261207110000`):**
+- "Por categoria" nos cartões das duas abas "Por período". Ordem no TJSP Atende: Listar todas, Por
+  atendente, Por atendente (%), Por categoria, Por tipo;
+- "Por atendente (%)". Das anotações que cada pessoa **criou no período** e que foram à
+  conferência (sem as diretas do Gestor), quantas foram aprovadas, devolvidas ou reprovadas
+  **até hoje**. Vem do campo `coorte` de `prioridades_v2_estatisticas_periodo`. As taxas não
+  somam 100%, porque uma anotação devolvida e depois aprovada conta nas duas. No cartão Criadas,
+  mostra a participação de cada pessoa no total.
+
 **Testes:**
-- `scripts/prioridades-v2/teste-estatisticas.sql` (16 verificações, com rollback; rodar antes
+- `scripts/prioridades-v2/teste-estatisticas.sql` (17 verificações, com rollback; rodar antes
   `massa-estatisticas.sql`, que cria cerca de 1.200 anotações fictícias de jul a dez no
   projeto de testes);
 - Vitest: `estatisticasCalculo.test.ts` e `EstatisticasV2.test.tsx`.

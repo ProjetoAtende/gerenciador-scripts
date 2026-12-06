@@ -7,8 +7,10 @@ import {
   indexarAnotacoes,
   itensDoTipo,
   mesesEntre,
+  ordenarTaxas,
   percentual,
   porAtendente,
+  porCategoria,
   porTipo,
   porUpj,
   porVara,
@@ -16,6 +18,7 @@ import {
   resumoTempo,
   serieMensal,
   tempoMedioMensal,
+  taxasPorAtendente,
   tempoPorUpj,
 } from './estatisticasCalculo';
 
@@ -195,5 +198,35 @@ describe('mensal', () => {
     expect(t?.estimar(3)).toBeCloseTo(40);
     expect(t?.r2).toBeCloseTo(1);
     expect(regressaoLinear([5])).toBeNull();
+  });
+});
+
+describe('por categoria e por atendente (%)', () => {
+  it('categoria com o rótulo do app; sem categoria vira "Sem categoria"', () => {
+    const itens = [
+      { fato: fato(1, 'aprovada'), anotacao: anot(1, { categoria: 'mle' }) },
+      { fato: fato(2, 'aprovada'), anotacao: anot(2, { categoria: 'mle' }) },
+      { fato: fato(3, 'aprovada'), anotacao: anot(3, { categoria: 'sisbajud' }) },
+      { fato: fato(4, 'aprovada'), anotacao: anot(4, { categoria: null }) },
+    ];
+    expect(porCategoria(itens).map((l) => [l.rotulo, l.n])).toEqual([
+      ['MLE', 2],
+      ['Sem categoria', 1],
+      ['Sisbajud', 1],
+    ]);
+  });
+
+  it('taxas por atendente sobre as criadas no período, ordenadas pela taxa escolhida', () => {
+    const coorte = [
+      { anotacao_id: 1, aprovada: true, devolvida: false, reprovada: false },
+      { anotacao_id: 2, aprovada: true, devolvida: true, reprovada: false },
+      { anotacao_id: 3, aprovada: false, devolvida: true, reprovada: true },
+      { anotacao_id: 99, aprovada: true, devolvida: false, reprovada: false }, // sem dados: ignorada
+    ];
+    const linhas = taxasPorAtendente(coorte, porId);
+    const bruno = linhas.find((l) => l.rotulo === 'Bruno')!;
+    expect(bruno).toMatchObject({ criadas: 2, aprovada: 1, devolvida: 2, reprovada: 1, em_conferencia: 0 });
+    expect(ordenarTaxas(linhas, 'aprovada').map((l) => l.rotulo)).toEqual(['Ana', 'Bruno']);
+    expect(ordenarTaxas(linhas, 'devolvida').map((l) => l.rotulo)).toEqual(['Bruno', 'Ana']);
   });
 });

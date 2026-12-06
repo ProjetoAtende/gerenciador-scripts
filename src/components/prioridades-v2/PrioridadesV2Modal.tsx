@@ -35,7 +35,8 @@ import { DesignacoesV2 } from './DesignacoesV2';
 import { LogAcessosV2 } from './LogAcessosV2';
 import { ehPerfilGestao, ehPerfilUpj } from './prioridadesV2Rotulos';
 import { NovaAnotacaoV2 } from './NovaAnotacaoV2';
-import { PainelLateralV2 } from './PainelLateralV2';
+import { PainelLateralV2, type PaginaExtraV2 } from './PainelLateralV2';
+import { EstatisticasV2 } from './estatisticas/EstatisticasV2';
 import { TelaInicialV2 } from './TelaInicialV2';
 import { limparPrioridadesV2Sessao, recarregarPrioridadesV2 } from './prioridadesV2Sessao';
 import { usePrioridadesV2 } from './usePrioridadesV2';
@@ -67,8 +68,9 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   const estado = usePrioridadesV2(isOpen);
   const [recolhido, setRecolhido] = useState(false);
   const [retorno, setRetorno] = useState<string | null>(null);
-  // Créditos é uma página só da v2 (o tipo de tela da v1 não a conhece): fecha ao navegar.
-  const [creditosAbertos, setCreditosAbertos] = useState(false);
+  // Créditos e Estatísticas são páginas só da v2 (o tipo de tela da v1 não as conhece): fecham ao navegar.
+  const [paginaExtra, setPaginaExtra] = useState<PaginaExtraV2 | null>(null);
+  const creditosAbertos = paginaExtra === 'creditos';
   // Histórico Geral: o Atendente vê só as próprias; os demais podem restringir.
   const [somenteMinhas, setSomenteMinhas] = useState(false);
   // Pacote C: as listas vêm do servidor; `versaoListas` muda quando algo foi alterado.
@@ -99,7 +101,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   }, [isOpen]);
 
   useEffect(() => {
-    setCreditosAbertos(false);
+    setPaginaExtra(null);
   }, [tela]);
 
   // "Voltar" no detalhe leva à lista de onde a anotação foi aberta.
@@ -212,12 +214,15 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
 
   // A tela inicial ocupa a altura toda, para o bloco central ficar no meio da tela.
-  const telaInicialAberta = !estado.carregando && !creditosAbertos && estado.tela.tipo === 'inicial';
+  const telaInicialAberta = !estado.carregando && !paginaExtra && estado.tela.tipo === 'inicial';
 
   const conteudo = (() => {
     if (estado.carregando) return <p className="pu2-carregando">Carregando…</p>;
 
-    if (creditosAbertos) return <CreditosV2 onVoltar={() => setCreditosAbertos(false)} />;
+    if (creditosAbertos) return <CreditosV2 onVoltar={() => setPaginaExtra(null)} />;
+    if (paginaExtra === 'estatisticas' && ehGestor) {
+      return <EstatisticasV2 upjs={estado.upjs} rotuloTipo={rotuloTipo} onVoltar={() => setPaginaExtra(null)} />;
+    }
 
     if (estado.tela.tipo === 'inicial') {
       return (
@@ -414,10 +419,11 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           temDesignacoes={temDesignacoes}
           temConfiguracoes={temConfiguracoes}
           temLogAcessos={ehGestor}
+          temEstatisticas={ehGestor}
           recolhido={recolhido}
           alternarRecolhido={() => setRecolhido((r) => !r)}
-          abrirCreditos={() => setCreditosAbertos(true)}
-          creditosAtivo={creditosAbertos}
+          abrirPagina={setPaginaExtra}
+          paginaAtiva={paginaExtra}
         />
         <main className="pu2-principal" style={{ backgroundImage: `url(${fundo})` }}>
           <div className={`pu2-principal-conteudo${telaInicialAberta ? ' pu2-principal-conteudo-inicial' : ''}`}>{conteudo}</div>

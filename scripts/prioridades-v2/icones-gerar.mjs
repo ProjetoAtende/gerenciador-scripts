@@ -12,7 +12,7 @@ const MAPA = {
   resolvidas: 'penpot:Item_-_Resolvidas__svg__19', rejeitadas: 'penpot:Item_-_Rejeitadas__svg__18',
   historico: 'hugeicons:transaction-history', designacoes: 'carbon:user-filled',
   configuracoes: 'material-symbols:manufacturing-rounded', 'log-acessos': 'icon-park-outline:log',
-  creditos: 'streamline-sharp:attribution-solid',
+  estatisticas: 'bi:bar-chart-fill', creditos: 'streamline-sharp:attribution-solid',
   'cat-mle': 'fa6-solid:money-check-dollar', 'cat-sisbajud': 'lets-icons:lock-fill', 'cat-pesquisas': 'ant-design:home-filled',
   'cat-cadastro': 'fa6-solid:user-tag', 'cat-expedicao': 'reicon:award-certificate-filled',
   'cat-movimentacao': 'fa6-solid:arrow-right-arrow-left', 'cat-publicacao': 'boxicons:newspaper-filled',

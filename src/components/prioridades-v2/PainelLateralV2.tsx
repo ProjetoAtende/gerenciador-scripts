@@ -7,6 +7,9 @@ import type { NomeIcone } from './icones';
 import { PERFIL_CURTO, ehPerfilGestao, ehPerfilUpj, upjCurta } from './prioridadesV2Rotulos';
 import logo from './assets/logo-prioridades.png';
 
+/** Páginas só da v2 (o tipo de tela da v1 não as conhece). */
+export type PaginaExtraV2 = 'creditos' | 'estatisticas';
+
 interface Contagem {
   total: number;
   reiteradas: number;
@@ -24,8 +27,8 @@ interface Item {
   selos?: boolean;
   /** Item sem contador (telas que não são listas). */
   semContador?: boolean;
-  /** Abre algo que não é uma tela (ex.: o diálogo de Créditos). */
-  acao?: 'creditos';
+  /** Abre uma página própria da v2, que não é uma tela da v1 (Créditos, Estatísticas). */
+  acao?: PaginaExtraV2;
 }
 
 /** Faixa branca ("ATENDENTES", "UPJs", "PAINEL DE CONTROLE") com divisórias e itens. */
@@ -46,10 +49,12 @@ interface Props {
   temDesignacoes: boolean;
   temConfiguracoes: boolean;
   temLogAcessos: boolean;
+  /** Estatísticas: só o Gestor (o servidor também confere). */
+  temEstatisticas: boolean;
   recolhido: boolean;
   alternarRecolhido: () => void;
-  abrirCreditos: () => void;
-  creditosAtivo: boolean;
+  abrirPagina: (p: PaginaExtraV2) => void;
+  paginaAtiva: PaginaExtraV2 | null;
 }
 
 const lista = (chave: ChaveLista, rotulo: string, icone: NomeIcone, extra: Partial<Item> = {}): Item => ({
@@ -60,7 +65,10 @@ const lista = (chave: ChaveLista, rotulo: string, icone: NomeIcone, extra: Parti
   ...extra,
 });
 
-function secoesDoPerfil(p: PrioridadePerfil | null, props: Pick<Props, 'temDesignacoes' | 'temConfiguracoes' | 'temLogAcessos'>): Secao[] {
+function secoesDoPerfil(
+  p: PrioridadePerfil | null,
+  props: Pick<Props, 'temDesignacoes' | 'temConfiguracoes' | 'temLogAcessos' | 'temEstatisticas'>
+): Secao[] {
   const gestao = ehPerfilGestao(p);
   const upj = ehPerfilUpj(p);
 
@@ -103,6 +111,9 @@ function secoesDoPerfil(p: PrioridadePerfil | null, props: Pick<Props, 'temDesig
   const historico: Item = { chave: 'historico', rotulo: 'Histórico Geral', icone: 'historico', tela: { tipo: 'historico' }, semContador: true };
 
   const controle: Item[] = [];
+  if (props.temEstatisticas) {
+    controle.push({ chave: 'estatisticas', rotulo: 'Estatísticas', icone: 'estatisticas', tela: { tipo: 'inicial' }, semContador: true, acao: 'estatisticas' });
+  }
   if (props.temDesignacoes) {
     controle.push({ chave: 'designacoes', rotulo: 'Designações', icone: 'designacoes', tela: { tipo: 'designacoes' }, semContador: true });
   }
@@ -126,8 +137,8 @@ function secoesDoPerfil(p: PrioridadePerfil | null, props: Pick<Props, 'temDesig
   return secoes;
 }
 
-function estaAtivo(tela: TelaPrioridades, item: Item, creditosAtivo: boolean): boolean {
-  if (item.acao === 'creditos' || creditosAtivo) return item.acao === 'creditos' && creditosAtivo;
+function estaAtivo(tela: TelaPrioridades, item: Item, paginaAtiva: PaginaExtraV2 | null): boolean {
+  if (item.acao || paginaAtiva) return item.acao === paginaAtiva;
   if (item.tela.tipo === 'lista') return tela.tipo === 'lista' && tela.grupo === item.tela.grupo;
   return tela.tipo === item.tela.tipo;
 }
@@ -188,13 +199,13 @@ export const PainelLateralV2: React.FC<Props> = (props) => {
                     {grupo.itens.map((item) => {
                       const c = contadores[item.chave] ?? { total: 0, reiteradas: 0, urgentissimas: 0 };
                       const temAlerta = Boolean(item.alerta && c.total > 0);
-                      const ativo = estaAtivo(tela, item, props.creditosAtivo);
+                      const ativo = estaAtivo(tela, item, props.paginaAtiva);
                       return (
                         <li key={item.chave}>
                           <button
                             type="button"
                             className={`pu2-item${ativo ? ' ativo' : ''}${temAlerta ? ' realce' : ''}`}
-                            onClick={() => (item.acao === 'creditos' ? props.abrirCreditos() : irPara(item.tela))}
+                            onClick={() => (item.acao ? props.abrirPagina(item.acao) : irPara(item.tela))}
                             aria-current={ativo ? 'page' : undefined}
                           >
                             <Icone nome={item.icone} tamanho={18} />

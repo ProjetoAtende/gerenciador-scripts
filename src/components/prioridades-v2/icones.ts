@@ -107,6 +107,10 @@ export const ICONES = {
   "viewBox": "0 0 48 48",
   "body": "<g fill=\"none\" stroke=\"currentColor\" stroke-linejoin=\"round\" stroke-width=\"4\"><path d=\"M13 10h28v34H13z\"/><path stroke-linecap=\"round\" d=\"M35 10V4H8a1 1 0 0 0-1 1v33h6m8-16h12m-12 8h12\"/></g>"
  },
+ "estatisticas": {
+  "viewBox": "0 0 16 16",
+  "body": "<path fill=\"currentColor\" d=\"M1 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z\"/>"
+ },
  "creditos": {
   "viewBox": "0 0 24 24",
   "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M23 12c0 6.075-4.925 11-11 11S1 18.075 1 12S5.925 1 12 1s11 4.925 11 11m-11-2c-1.093 0-2.617.292-3.5.803V15h1.75v4h3.5v-4h1.75v-4.197c-.883-.51-2.407-.803-3.5-.803m0-1a2 2 0 1 0 0-4a2 2 0 0 0 0 4\" clip-rule=\"evenodd\"/>"

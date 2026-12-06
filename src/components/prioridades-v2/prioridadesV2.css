@@ -1586,3 +1586,306 @@
   font-weight: 700;
   color: var(--pu2-cinza);
 }
+
+/* ── Estatísticas (só Gestor) ───────────────────────────────────── */
+.pu2-est-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+.pu2-est-abas-grupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 6px 5px 16px;
+  box-shadow: var(--pu2-sombra);
+}
+.pu2-est-abas-rotulo {
+  font-weight: 800;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pu2-cinza);
+  margin-right: 4px;
+}
+.pu2-est-aba {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  background: transparent;
+  color: var(--pu2-texto);
+  cursor: pointer;
+}
+.pu2-est-aba:hover {
+  background: #f1f1f1;
+}
+.pu2-est-aba.ativa {
+  background: var(--pu2-vermelho);
+  color: #fff;
+}
+.pu2-est-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.pu2-est-periodo,
+.pu2-est-acoes,
+.pu2-est-atalhos,
+.pu2-est-atendimentos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.pu2-est-acoes .pu2-botao {
+  padding: 10px 16px;
+}
+.pu2-est-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pu2-cinza);
+}
+.pu2-est-campo .pu2-entrada,
+.pu2-est-campo .pu2-selecao {
+  min-width: 150px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.pu2-est-mini {
+  border: 2px solid var(--pu2-cinza-card);
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pu2-cinza);
+  cursor: pointer;
+}
+.pu2-est-mini:hover {
+  border-color: var(--pu2-cinza);
+  color: var(--pu2-texto);
+}
+.pu2-est-mini.ativo {
+  border-color: var(--pu2-vermelho);
+  background: var(--pu2-vermelho);
+  color: #fff;
+}
+.pu2-est-relatorio.atualizando {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+.pu2-est-cabecalho-impressao {
+  display: none;
+}
+.pu2-impressao .pu2-est-cabecalho-impressao {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--pu2-vermelho);
+  font-size: 13px;
+}
+.pu2-impressao .pu2-est-cabecalho-impressao strong {
+  font-size: 17px;
+  color: var(--pu2-vermelho);
+}
+.pu2-est-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.pu2-est-cartoes-6 {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+.pu2-est-cartoes-pequenos .pu2-est-cartao-valor {
+  font-size: 26px;
+}
+.pu2-est-cartao {
+  background: #fff;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--pu2-sombra);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pu2-est-cartao-titulo {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pu2-cinza);
+}
+.pu2-est-cartao-valor {
+  font-size: 34px;
+  font-weight: 800;
+  color: var(--pu2-texto);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.pu2-est-cartao-nota {
+  font-size: 13px;
+  color: var(--pu2-cinza);
+  font-weight: 600;
+}
+.pu2-est-cartao-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pu2-est-secao,
+.pu2-est-detalhe {
+  background: #fff;
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: var(--pu2-sombra);
+  margin: 0 0 16px;
+}
+.pu2-est-detalhe {
+  border-left: 5px solid var(--pu2-vermelho);
+}
+.pu2-est-secao .pu2-est-detalhe {
+  box-shadow: none;
+  border: 2px solid var(--pu2-cinza-card);
+  border-left: 5px solid var(--pu2-vermelho);
+  margin-top: 14px;
+}
+.pu2-est-secao-topo,
+.pu2-est-detalhe-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.pu2-est-secao h3,
+.pu2-est-detalhe h3,
+.pu2-est-editor h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+.pu2-est-secao > .pu2-ajuda {
+  margin: 0 0 12px;
+}
+.pu2-est-grafico {
+  width: 100%;
+  margin: 8px 0 14px;
+}
+.pu2-est-tabela {
+  font-size: 14px;
+}
+.pu2-est-tabela .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pu2-est-tabela tfoot td {
+  font-weight: 800;
+  border-top: 2px solid var(--pu2-cinza-card);
+}
+.pu2-est-rolagem {
+  max-height: 520px;
+  overflow: auto;
+}
+.pu2-est-rolagem thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.pu2-est-rolagem-h {
+  overflow-x: auto;
+}
+.pu2-est-ordenar,
+.pu2-est-numero {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.pu2-est-ordenar.ativo {
+  color: var(--pu2-vermelho);
+}
+.pu2-est-numero {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.pu2-est-numero:hover,
+.pu2-est-numero.ativo {
+  background: var(--pu2-vermelho);
+  color: #fff;
+  text-decoration: none;
+}
+.pu2-est-alternador {
+  display: inline-flex;
+  border: 2px solid var(--pu2-cinza-card);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.pu2-est-alternador button {
+  border: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 14px;
+  cursor: pointer;
+  color: var(--pu2-cinza);
+}
+.pu2-est-alternador button.ativo {
+  background: var(--pu2-vermelho);
+  color: #fff;
+}
+.pu2-est-controles-grafico {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pu2-est-marcacoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.pu2-est-amostra {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.pu2-est-atendimentos {
+  margin-bottom: 14px;
+}
+.pu2-est-atendimentos > .pu2-ajuda {
+  align-self: center;
+  max-width: 420px;
+}
+.pu2-est-editor {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

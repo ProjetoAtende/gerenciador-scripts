@@ -228,6 +228,102 @@ export async function aceitarRejeicaoRetornoV2(anotacaoId: number): Promise<Resp
   return rpc('prioridades_v2_aceitar_rejeicao_retorno', { p_anotacao_id: anotacaoId });
 }
 
+// ── Pacote C (06/12/2026): listas e contadores calculados no servidor ───────
+
+/** Listas do painel e o Histórico Geral. */
+export type ChaveListaV2 =
+  | 'ag-conferencia'
+  | 'devolvidas'
+  | 'aprovadas'
+  | 'reprovadas'
+  | 'urgentissimas'
+  | 'reiteradas'
+  | 'retornadas'
+  | 'novas'
+  | 'em-analise'
+  | 'resolvidas'
+  | 'rejeitadas'
+  | 'historico';
+
+export interface ContagemListaV2 {
+  total: number;
+  reiteradas: number;
+  urgentissimas: number;
+}
+
+/**
+ * Números do painel lateral, pela mesma regra que monta as listas
+ * (prioridades_v2_na_lista). Retorna null se a consulta falhar, para a tela
+ * manter os números anteriores em vez de zerar tudo.
+ */
+export async function contarListasV2(
+  perfilEfetivo: PrioridadePerfil | null,
+  somenteVinculadas: boolean
+): Promise<Record<string, ContagemListaV2> | null> {
+  const { data, error } = await supabase.rpc('prioridades_v2_contadores', {
+    p_perfil: perfilEfetivo,
+    p_somente_vinculadas: somenteVinculadas,
+  });
+  if (error) {
+    console.error('[prioridadesV2Service] contarListasV2 error:', error);
+    return null;
+  }
+  const resultado: Record<string, ContagemListaV2> = {};
+  for (const linha of (data ?? []) as Array<{ chave: string } & ContagemListaV2>) {
+    resultado[linha.chave] = { total: linha.total, reiteradas: linha.reiteradas, urgentissimas: linha.urgentissimas };
+  }
+  return resultado;
+}
+
+/**
+ * Textos que aparecem nos cartões, enviados para a busca do servidor achar
+ * o que a pessoa vê ("UPJ IX", "MLE", "Em Análise", rótulo do tipo...).
+ */
+export interface RotulosBuscaV2 {
+  upj: Record<string, string>;
+  tipo: Record<string, string>;
+  categoria: Record<string, string>;
+  status: Record<string, string>;
+}
+
+export interface FiltroListaV2 {
+  chave: ChaveListaV2;
+  perfilEfetivo: PrioridadePerfil | null;
+  somenteVinculadas: boolean;
+  busca?: string;
+  categoria?: string | null;
+  somenteMinhas?: boolean;
+  rotulos?: RotulosBuscaV2;
+  limite: number;
+  offset: number;
+}
+
+/** Uma página de uma lista. `total` já considera a busca e a categoria. */
+export async function listarListaV2(f: FiltroListaV2): Promise<{
+  sucesso: boolean;
+  total: number;
+  itens: AnotacaoPrioridade[];
+  erro?: string;
+}> {
+  const { data, error } = await supabase.rpc('prioridades_v2_listar', {
+    p_chave: f.chave,
+    p_perfil: f.perfilEfetivo,
+    p_somente_vinculadas: f.somenteVinculadas,
+    p_busca: f.busca?.trim() || null,
+    p_categoria: f.categoria || null,
+    p_somente_minhas: f.somenteMinhas ?? false,
+    p_rotulos: f.rotulos ?? {},
+    p_limite: f.limite,
+    p_offset: f.offset,
+  });
+  if (error) {
+    console.error('[prioridadesV2Service] listarListaV2 error:', error);
+    return { sucesso: false, total: 0, itens: [], erro: error.message };
+  }
+  const r = (data ?? {}) as { total?: number; itens?: AnotacaoPrioridade[] };
+  return { sucesso: true, total: r.total ?? 0, itens: r.itens ?? [] };
+}
+
 // ── F: regras especiais por UPJ + Categoria + Tipo ──────────────────────────
 
 export interface RegraEspecialV2 {

@@ -4,18 +4,20 @@
  * Mesma lógica de `hooks/usePrioridadesModal.ts` (v1), de propósito: a v2 troca
  * a apresentação, não as regras. Diferenças:
  *  - grava a tela aberta numa chave de sessão própria (ver prioridadesV2Sessao);
- *  - busca o nome do usuário para a saudação ("Olá, Mônica!") e o painel lateral.
+ *  - busca o nome do usuário para a saudação ("Olá, Mônica!") e o painel lateral;
+ *  - Pacote C (06/12/2026): os números do painel vêm do servidor
+ *    (prioridades_v2_contadores), pela mesma regra das listas, e são
+ *    atualizados a cada minuto enquanto o app está aberto e visível.
  *
  * A v1 continua intacta e é o backup enquanto a v2 estiver em teste.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { listarLinhasPainel, listarUpjs, obterMeuPerfil } from '../../services/prioridadesService';
-import type { LinhaPainel } from '../../services/prioridadesService';
+import { listarUpjs, obterMeuPerfil } from '../../services/prioridadesService';
+import { contarListasV2, type ContagemListaV2 } from '../../services/prioridadesV2Service';
 import { supabase } from '../../services/supabaseClient';
 import type { TelaPrioridades, UsePrioridadesModal } from '../../hooks/usePrioridadesModal';
 import type { AnotacaoPrioridade, PerfilUsuarioPrioridades, PrioridadeModulo, PrioridadePerfil, Upj } from '../../types/Prioridades';
-import { contagemDaLista, type ChaveLista } from '../prioridades/prioridadesListas';
 import { lerPrioridadesV2Sessao, salvarPrioridadesV2Sessao } from './prioridadesV2Sessao';
 
 export interface UsePrioridadesV2 extends UsePrioridadesModal {
@@ -25,19 +27,8 @@ export interface UsePrioridadesV2 extends UsePrioridadesModal {
   primeiroNome: string;
 }
 
-const CHAVES_CONTADOR: ChaveLista[] = [
-  'ag-conferencia',
-  'devolvidas',
-  'aprovadas',
-  'reprovadas',
-  'urgentissimas',
-  'reiteradas',
-  'retornadas',
-  'novas',
-  'em-analise',
-  'resolvidas',
-  'rejeitadas',
-];
+/** De quanto em quanto tempo os números do painel são atualizados sozinhos. */
+export const INTERVALO_CONTADORES_MS = 60_000;
 
 export function usePrioridadesV2(isOpen: boolean): UsePrioridadesV2 {
   const { user } = useAuth();
@@ -47,13 +38,21 @@ export function usePrioridadesV2(isOpen: boolean): UsePrioridadesV2 {
   const [perfilEfetivo, setPerfilEfetivo] = useState<PrioridadePerfil | null>(null);
   const [modulo, setModulo] = useState<PrioridadeModulo>('atendente');
   const [upjs, setUpjs] = useState<Upj[]>([]);
-  const [linhasPainel, setLinhasPainel] = useState<LinhaPainel[]>([]);
+  const [contadores, setContadores] = useState<Record<string, ContagemListaV2>>({});
   const [tela, setTela] = useState<TelaPrioridades>(() => lerPrioridadesV2Sessao()?.tela ?? { tipo: 'inicial' });
   const [anotacaoAberta, setAnotacaoAberta] = useState<AnotacaoPrioridade | null>(null);
   const [nomeCadastro, setNomeCadastro] = useState<string | null>(null);
 
+  // Perfil em uso para os contadores (ref: `atualizar` não muda de identidade).
+  const contextoRef = useRef<{ perfilEfetivo: PrioridadePerfil | null; somenteVinculadas: boolean }>({
+    perfilEfetivo: null,
+    somenteVinculadas: false,
+  });
+
   const atualizar = useCallback(async () => {
-    setLinhasPainel(await listarLinhasPainel());
+    const { perfilEfetivo: pe, somenteVinculadas } = contextoRef.current;
+    const novos = await contarListasV2(pe, somenteVinculadas);
+    if (novos) setContadores(novos);
   }, []);
 
   // Depende do ID, não do objeto `user`: o Supabase entrega um objeto novo a cada vez
@@ -75,6 +74,10 @@ export function usePrioridadesV2(isOpen: boolean): UsePrioridadesV2 {
         ]);
         if (cancelado) return;
 
+        contextoRef.current = {
+          perfilEfetivo: resultadoPerfil.perfil ? resultadoPerfil.perfilEfetivo : null,
+          somenteVinculadas: resultadoPerfil.perfil?.ver_somente_vinculadas ?? false,
+        };
         if (resultadoPerfil.perfil) {
           setPerfil(resultadoPerfil.perfil);
           setPerfilEfetivo(resultadoPerfil.perfilEfetivo);
@@ -97,16 +100,33 @@ export function usePrioridadesV2(isOpen: boolean): UsePrioridadesV2 {
     };
   }, [isOpen, usuarioId, atualizar]);
 
-  const contadores = useMemo(() => {
-    const ctx = {
-      perfilEfetivo,
-      usuarioId: user?.id ?? null,
-      somenteVinculadas: perfil?.ver_somente_vinculadas ?? false,
+  // A preferência "somente vinculadas" pode mudar em Configurações.
+  useEffect(() => {
+    if (!perfil) return;
+    const atual = contextoRef.current;
+    const nova = perfil.ver_somente_vinculadas ?? false;
+    if (atual.somenteVinculadas !== nova) {
+      contextoRef.current = { ...atual, somenteVinculadas: nova };
+      void atualizar();
+    }
+  }, [perfil, atualizar]);
+
+  // Números sempre em dia: a cada minuto e ao voltar para a aba do navegador.
+  useEffect(() => {
+    if (!isOpen || !usuarioId) return;
+    const visivel = () => typeof document === 'undefined' || document.visibilityState === 'visible';
+    const id = window.setInterval(() => {
+      if (visivel()) void atualizar();
+    }, INTERVALO_CONTADORES_MS);
+    const aoMudarVisibilidade = () => {
+      if (visivel()) void atualizar();
     };
-    const resultado: Record<string, { total: number; reiteradas: number; urgentissimas: number }> = {};
-    for (const chave of CHAVES_CONTADOR) resultado[chave] = contagemDaLista(linhasPainel, chave, ctx);
-    return resultado;
-  }, [linhasPainel, perfilEfetivo, perfil?.ver_somente_vinculadas, user?.id]);
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+    };
+  }, [isOpen, usuarioId, atualizar]);
 
   const irPara = useCallback(
     (nova: TelaPrioridades) => {

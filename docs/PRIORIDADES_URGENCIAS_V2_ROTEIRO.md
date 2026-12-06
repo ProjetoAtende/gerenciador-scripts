@@ -1,7 +1,7 @@
 # Prioridades e Urgências — versão nova (v2): roteiro de trabalho
 
-Documento vivo para quem continuar o trabalho (pessoa ou sessão de IA). Atualizado em 22/11/2026
-(etapa 2 implementada).
+Documento vivo para quem continuar o trabalho (pessoa ou sessão de IA). Atualizado em 06/12/2026
+(Pacote C publicado). A v2 está em uso oficial desde 30/11/2026.
 
 ## Objetivo
 
@@ -16,19 +16,87 @@ Levar o app a todas as UPJs, em três etapas:
 ## Regras do projeto (não negociáveis)
 
 - **Nunca trabalhar na `main`**: um push nela publica o site na hora (GitHub Actions → Pages).
-  Tudo vai na branch `prioridades-v2` e só entra na `main` por Pull Request aprovado pelo
-  Celso ou pelo David.
+  Cada entrega vai numa branch própria, criada a partir da `main` atualizada, e só entra na
+  `main` por Pull Request autorizado pelo Celso ou pelo David.
 - **A v1 não é alterada.** A v2 mora em `src/components/prioridades-v2/` e reaproveita
   serviços, tipos e RPCs da v1.
 - **Mesmo banco para v1 e v2**: migrations da v2 são **somente aditivas** e com `GRANT`
   explícito (projetos Supabase novos não dão mais permissões automáticas a
   anon/authenticated/service_role; a produção, antiga, ainda dá).
 - **Banco de testes primeiro**: toda mudança de banco é aplicada antes no projeto de testes.
-  A produção só é tocada na etapa 3, com autorização expressa e backup novo antes.
+  A produção só é tocada com autorização expressa do Celso.
+- **Migration na produção ANTES do merge**: o site publicado chama as funções novas assim que
+  o merge acontece, então o banco da produção precisa tê-las antes. Depois de mexer na
+  produção, religar o CLI ao projeto de testes (`supabase link --project-ref utjkliwzwmifejqysmsy`).
 - **Pacotes npm com `npx npm@10 install ...`**: o npm 11 poda dependências opcionais do
   `package-lock.json` e o deploy usa npm 10.
 
-## Estado atual (etapa 1)
+## Estado atual (06/12/2026)
+
+Tudo abaixo está na `main` e publicado. Em todos os casos, as migrations foram aplicadas na
+produção antes do merge.
+
+| PR | Merge | Data | Conteúdo |
+|---|---|---|---|
+| #1 | `358c22c` | 24/11 | Etapas 1 e 2: interface nova, localizador Datajud + DJEN, itens A–N |
+| #2 | `c310b3d` | 26/11 | Nova Anotação não se apaga ao trocar de aba; nomes e logo dos cards; permissão do card Atende Stack |
+| #3 | `4cd59a6` | 26/11 | "Trocar minha senha" em Configurações (Gerenciador) |
+| #4 | `b1dfe56` | 28/11 | Correções para o uso oficial (Pacote A): anotações de todos nos 120 dias com "Ver anotação"; sem rodízio na UPJ; motivo real no lugar do texto de aceite; quadro dos 120 dias na conferência; prazo de 24 h em dias com expediente (v1 também) |
+| #5 | `ca3ff90` | 28/11 | Gerenciador (Pacote B): nome editado não volta mais; card da v1 obedece às permissões até para Admin |
+| #6 | `c3869e5` | 06/12 | **Pacote C**: listas e contadores calculados no servidor (ver abaixo) |
+
+Em 28/11/2026 também foram excluídas da produção as 68 anotações de teste que não eram da
+UPJ IX. O backup em JSON ficou fora do repositório.
+
+## Pacote C — listas e contadores no servidor (06/12/2026)
+
+**Problema:** na primeira semana de uso, o número do painel lateral não batia com o da lista
+(ex.: Aprovadas 482 no painel e 132 na lista). O painel contava todas as anotações no navegador,
+mas as listas carregavam só as **200 mais recentes**. Além disso, o painel lia no máximo 1.000
+linhas (limite do PostgREST) e passaria a errar também com cerca de 1.000 anotações.
+
+**Solução:** migration `20261206100000_prioridades_v2_listas_no_servidor.sql` (só acréscimos):
+
+| Função | Papel |
+|---|---|
+| `prioridades_v2_na_lista(chave, perfil, ...)` | Regra única de cada lista. Espelho de `anotacaoNaLista` (`prioridades/prioridadesListas.ts`), conferida em 95.040 combinações |
+| `prioridades_v2_visiveis()` | O que o usuário logado pode ver: mesmo resultado da RLS (`prioridades_pode_ver`), calculado de uma vez |
+| `prioridades_v2_contadores(perfil, somente_vinculadas)` | Números do painel (total, reiteradas, urgentíssimas) das 11 listas |
+| `prioridades_v2_listar(chave, perfil, ..., busca, categoria, somente_minhas, rotulos, limite, offset)` | Uma página da lista ou do Histórico Geral, com `{total, itens}` |
+| `prioridades_v2_normalizar(texto)` | Minúsculas e sem acento, para a busca |
+
+No site:
+- o painel pede os números ao servidor ao abrir, ao entrar numa lista, depois de cada ação,
+  a cada **60 s** e ao voltar para a aba do navegador;
+- as listas em andamento vêm inteiras (até 500); as arquivadas (Aprovadas, Reprovadas,
+  Resolvidas, Rejeitadas) e o Histórico Geral vêm de **100 em 100**, com "Mostrando X de Y" e o
+  botão **Carregar mais**;
+- a busca e o filtro de categoria procuram no servidor, em todas as anotações. O navegador
+  envia os textos que aparecem nos cartões (`rotulos`: "UPJ IX", "MLE", "Em Análise", rótulo
+  do tipo), para a busca achar o que a pessoa vê;
+- a ordem continua: urgentíssimas, reiteradas, demais (mais recentes primeiro). No Histórico,
+  é só a cronológica;
+- o detalhe busca a anotação pelo número (`obterAnotacao`), então abre anotações antigas;
+- Designações: "Na fila" conta a fila inteira de Ag. Conferência (antes, só as 300 mais
+  recentes).
+
+**Cuidados para quem mexer depois:**
+- `prioridades_v2_visiveis()` **repete passo a passo** a regra de `prioridades_pode_ver`. Se a
+  visibilidade mudar, mude as duas e rode `scripts/prioridades-v2/teste-pacote-c.sql` (projeto de
+  testes), que compara as duas para cada perfil, com e sem designações.
+- `prioridades_v2_na_lista` repete `anotacaoNaLista`: mudar uma lista exige mudar as duas.
+- `prioridades_v2_na_lista` e `prioridades_v2_normalizar` não têm `SET search_path` **de
+  propósito**: assim o Postgres as embute na consulta. Com o `SET`, os contadores levavam
+  ~700 ms com 3.000 anotações; sem ele, ~25 ms.
+- Testes: `teste-pacote-c.sql` (35 verificações com 3.000 anotações fictícias, com rollback);
+  `ListaAnotacoesV2.test.tsx` e `usePrioridadesV2.test.ts` no Vitest. Massa para teste manual
+  no localhost: `scripts/prioridades-v2/massa-pacote-c.sql` (300 anotações; o próprio arquivo
+  traz o comando para apagá-las).
+- Na produção, em 06/12/2026 (623 anotações), 21 usuários reais de todos os perfis foram
+  conferidos só com leitura: `visiveis()` igual à RLS e painel igual à lista; maior tempo 45 ms.
+- A **v1 não mudou**: continua contando no navegador, com o limite de 1.000 linhas no painel.
+
+## Etapa 1 (histórico)
 
 Commits na branch `prioridades-v2`:
 
@@ -59,13 +127,13 @@ novo**. O `PrioridadesContent` da v1 só é usado como reserva, para uma tela de
 
 | Arquivo | Papel |
 |---|---|
-| `PrioridadesV2Modal.tsx` | Moldura, roteamento das telas, carga das anotações, regra de abertura (modo do detalhe) |
-| `usePrioridadesV2.ts` | Estado (perfil, contadores, tela); cópia da lógica da v1 com sessão própria |
+| `PrioridadesV2Modal.tsx` | Moldura, roteamento das telas, detalhe buscado pelo número, regra de abertura (modo do detalhe) |
+| `usePrioridadesV2.ts` | Estado (perfil, tela) e números do painel vindos do servidor, atualizados a cada 60 s |
 | `prioridadesV2Sessao.ts` | Sessão `atende.prioridades.v2.sessao` (a v1 usa outra chave) |
 | `PainelLateralV2.tsx` | Menu por perfil: faixas Atendentes / UPJs / Painel de Controle |
 | `TelaInicialV2.tsx` | Saudação, botão grande e resumo clicável |
 | `NovaAnotacaoV2.tsx` | Formulário (regras da v1 + correção da consulta automática aos 20 dígitos) |
-| `ListaAnotacoesV2.tsx` | Filtro e cartões |
+| `ListaAnotacoesV2.tsx` | `ListaServidorV2` (páginas, busca e categoria pelo servidor) e os cartões |
 | `DetalheAnotacaoV2.tsx` | Caixas + painéis: análise UPJ, conferência, resposta, correção |
 | `EtiquetasV2.tsx`, `Icone.tsx`, `icones.ts` (gerado) | Etiquetas e ícones embutidos |
 | `prioridadesV2Rotulos.ts` | UPJ em romanos, faixas de Varas, siglas e ícones de categoria |
@@ -115,12 +183,22 @@ cliques no Edge ou Chrome; o login é o dos usuários de teste.
 
 ## Próximos passos
 
-### Etapa 1 (restante)
+### Pendências (06/12/2026)
 
-Concluída, faltando só os testes:
-1. O Celso testa os perfis Atendente e UPJ (e Configurações/Log com o Gestor).
+- **Backup semanal** da produção com `backup-producao.ps1`: o plano gratuito do Supabase não
+  faz backup automático. Abrir o PowerShell antes e chamar o script dali; ele pausa e mostra a
+  mensagem se algo der errado.
+- Decidir `ALLOWED_ORIGINS` das Edge Functions (ver Etapa 3).
+- Confirmar a Vara completada pelo Datajud quando ele voltar a responder.
+- v1: o bug da Nova Anotação ao trocar de aba e o limite de 1.000 no painel continuam lá. O
+  Celso decide se corrige ou se aposenta a v1.
+- Fim do período de convivência: trocar os cards e aposentar a v1.
 
-### Etapa 2 — implementada e testada no banco de TESTES (aguarda o teste do Celso e o commit)
+### Etapa 1
+
+Concluída e publicada no PR #1.
+
+### Etapa 2 — publicada no PR #1 (24/11/2026)
 
 Lista do Celso (22/11/2026), por ordem de importância, com as decisões tomadas:
 
@@ -174,8 +252,8 @@ pelo Boss Only → período de teste → trocar os cards → aposentar a v1.
   depende disso (criá-lo restringiria também a v1). Fica para decidir depois;
 - CLI religado ao projeto de testes.
 
-Falta: push da branch, PR, merge (publica o site) e permissão do card aos testadores. A função
-de localização na produção só pode ser testada com login, depois do merge.
+Depois disso: PR #1 mesclado em 24/11/2026 (`358c22c`), o Celso testou a localização na produção
+com login, e a permissão do card foi dada pelo Boss Only. Uso oficial desde 30/11/2026.
 
 O que muda para a v1 assim que as migrations entram (antes de qualquer merge): nomes novos dos
 tipos J e K, a opção "Tramitação prioritária – Perito" na lista de tipos (a v1 lê os tipos do

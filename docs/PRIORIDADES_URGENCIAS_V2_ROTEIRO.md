@@ -44,6 +44,7 @@ produção antes do merge.
 | #4 | `b1dfe56` | 28/11 | Correções para o uso oficial (Pacote A): anotações de todos nos 120 dias com "Ver anotação"; sem rodízio na UPJ; motivo real no lugar do texto de aceite; quadro dos 120 dias na conferência; prazo de 24 h em dias com expediente (v1 também) |
 | #5 | `ca3ff90` | 28/11 | Gerenciador (Pacote B): nome editado não volta mais; card da v1 obedece às permissões até para Admin |
 | #6 | `c3869e5` | 06/12 | **Pacote C**: listas e contadores calculados no servidor (ver abaixo) |
+| #8 | (este PR) | 06/12 | **Estatísticas** para o Gestor (ver abaixo) |
 
 Em 28/11/2026 também foram excluídas da produção as 68 anotações de teste que não eram da
 UPJ IX. O backup em JSON ficou fora do repositório.
@@ -95,6 +96,54 @@ No site:
 - Na produção, em 06/12/2026 (623 anotações), 21 usuários reais de todos os perfis foram
   conferidos só com leitura: `visiveis()` igual à RLS e painel igual à lista; maior tempo 45 ms.
 - A **v1 não mudou**: continua contando no navegador, com o limite de 1.000 linhas no painel.
+
+## Estatísticas (06/12/2026)
+
+Pedido do Celso e da Dra. Paula Lopes Gomes (Juíza Assessora da Presidência e da
+Corregedoria). Tela **Estatísticas** no Painel de Controle, **só para o Gestor** (perfil ou
+designação em vigor; o servidor confere com `prioridades_v2_eh_gestor`). Migration
+`20261207100000_prioridades_v2_estatisticas.sql` (só acréscimos).
+
+**Regras combinadas com o Celso:**
+- um número entra no período pelo que **aconteceu** no período (a aprovação de 02/12 entra em
+  dezembro, mesmo que a anotação seja de novembro). Cada anotação conta uma vez por métrica;
+- tempos em **horas de dias com expediente** (`prioridades_v2_horas_uteis`: sem sábados,
+  domingos e `prioridades_dias_sem_expediente`, como o prazo de 24 h);
+- as anotações criadas pelo Gestor direto para a UPJ ficam **fora** de "Aprovadas" no TJSP
+  Atende e **dentro** de "Encaminhadas" nas UPJs;
+- atendimentos resolvidos do Balcão Virtual: gravados por mês encerrado
+  (`prioridades_atendimentos_mensais`) ou digitados na consulta, sem gravar.
+
+**De onde vêm os números:** `prioridades_v2_estat_eventos` lê o histórico e classifica cada passo:
+- criada, devolvida, aprovada, reprovada;
+- encaminhada, resolvida, retornada, rejeitada;
+- conferência: da criação até a 1.ª decisão;
+- resposta da UPJ: da entrada como Nova até a decisão, com o tempo até a 1.ª leitura.
+
+`prioridades_v2_estatisticas_periodo` devolve os fatos e as anotações, e a tela soma, ranqueia
+e lista (`estatisticas/estatisticasCalculo.ts`). `prioridades_v2_estatisticas_mensal` já
+devolve as contagens por mês e UPJ.
+
+**Tela** (`src/components/prioridades-v2/estatisticas/`):
+- abas *TJSP Atende* e *UPJs*, cada uma "Por período" e "Mensal";
+- botões Listar todas, Por atendente e Por tipo;
+- ranking por UPJ e por Vara, com clique para ver as Varas da UPJ;
+- tempos por UPJ, do menor para o maior;
+- evolução e tendência no mensal. O mês em curso fica marcado com * e fora da tendência;
+- **Imprimir / PDF** (janela só com o relatório), **Excel** (uma planilha por bloco) e **CSV**
+  (dados brutos).
+
+**Cores:**
+- dourado da etiqueta "Nova" nos gráficos de uma série;
+- no mensal, cores das etiquetas, combinadas numa ordem aprovada no validador de paleta
+  (daltonismo e contraste);
+- violeta só na 5.ª série das UPJs, quando as cores do app se esgotam.
+
+**Testes:**
+- `scripts/prioridades-v2/teste-estatisticas.sql` (16 verificações, com rollback; rodar antes
+  `massa-estatisticas.sql`, que cria cerca de 1.200 anotações fictícias de jul a dez no
+  projeto de testes);
+- Vitest: `estatisticasCalculo.test.ts` e `EstatisticasV2.test.tsx`.
 
 ## Etapa 1 (histórico)
 

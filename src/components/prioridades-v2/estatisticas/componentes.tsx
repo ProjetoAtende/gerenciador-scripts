@@ -89,27 +89,27 @@ export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: str
     <div className="pu2-est-grafico" style={{ height: altura }} role="img" aria-label={`Gráfico de barras: ${rotuloValor}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }} barCategoryGap={6}>
-          <CartesianGrid horizontal={false} stroke="#e6e6e6" />
+          <CartesianGrid horizontal={false} stroke="var(--pu2e-grade, #e6e6e6)" />
           <XAxis
             type="number"
             allowDecimals={emPercentual}
             domain={emPercentual ? [0, 100] : undefined}
             unit={emPercentual ? '%' : undefined}
-            tick={{ fontSize: 12, fill: '#5b5a5a' }}
-            stroke="#c6c6c6"
+            tick={{ fontSize: 12, fill: 'var(--pu2e-cinza-letra, #5b5a5a)' }}
+            stroke="var(--pu2e-eixo, #c6c6c6)"
           />
           <YAxis
             type="category"
             dataKey="rotulo"
             width={Math.min(320, Math.max(90, maiorRotulo * 7.2))}
-            tick={{ fontSize: 12, fill: '#1e1e1e' }}
-            stroke="#c6c6c6"
+            tick={{ fontSize: 12, fill: 'var(--pu2e-letra, #1e1e1e)' }}
+            stroke="var(--pu2e-eixo, #c6c6c6)"
             interval={0}
           />
           <Tooltip
-            cursor={{ fill: 'rgba(0,0,0,0.04)' }}
+            cursor={{ fill: 'var(--pu2e-realce, rgba(0,0,0,0.04))' }}
             formatter={(v: number) => [emPercentual ? formatarPercentual(v) : formatarNumero(v), rotuloValor]}
-            contentStyle={{ borderRadius: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}
+            contentStyle={{ background: 'var(--pu2e-superficie, #fff)', borderColor: 'var(--pu2e-eixo, #ccc)', borderRadius: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 13 }}
           />
           <Bar
             dataKey="n"
@@ -121,7 +121,7 @@ export const GraficoRanking: React.FC<{ linhas: LinhaRanking[]; rotuloValor: str
             label={{
               position: 'right',
               fontSize: 12,
-              fill: '#1e1e1e',
+              fill: 'var(--pu2e-letra, #1e1e1e)',
               formatter: (v: number) => (emPercentual ? formatarPercentual(v) : formatarNumero(v)),
             }}
           />

@@ -84,7 +84,7 @@ function sobreposicao(evolucao: boolean, tendencia: boolean, dados: Array<Record
                 <>
                   <polyline points={pontos.map((p) => `${p.x},${p.y}`).join(' ')} fill="none" stroke={cor} strokeWidth={2} />
                   {pontos.map((p) => (
-                    <circle key={p.i} cx={p.x} cy={p.y} r={4} fill={cor} stroke="#fff" strokeWidth={2} />
+                    <circle key={p.i} cx={p.x} cy={p.y} r={4} fill={cor} stroke="var(--pu2e-superficie, #fff)" strokeWidth={2} />
                   ))}
                 </>
               )}
@@ -157,7 +157,7 @@ export const AbaMensal: React.FC<Props> = ({ dados, meses, series, tempo, upjs, 
       return n;
     });
 
-  const estiloTooltip = { borderRadius: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 13 };
+  const estiloTooltip = { background: 'var(--pu2e-superficie, #fff)', borderColor: 'var(--pu2e-eixo, #ccc)', borderRadius: 8, fontFamily: 'Montserrat, sans-serif', fontSize: 13 };
 
   return (
     <div>
@@ -197,10 +197,10 @@ export const AbaMensal: React.FC<Props> = ({ dados, meses, series, tempo, upjs, 
         <div className="pu2-est-grafico" style={{ height: 360 }} role="img" aria-label="Gráfico de barras por mês">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={pontos} margin={{ top: 16, right: 16, bottom: 4, left: 0 }} barGap={2} barCategoryGap="18%">
-              <CartesianGrid vertical={false} stroke="#e6e6e6" />
-              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: '#5b5a5a' }} stroke="#c6c6c6" />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#5b5a5a' }} stroke="#c6c6c6" width={44} />
-              <Tooltip cursor={{ fill: 'rgba(0,0,0,0.04)' }} contentStyle={estiloTooltip} formatter={(v: number, nome: string) => [formatarNumero(v), nome]} />
+              <CartesianGrid vertical={false} stroke="var(--pu2e-grade, #e6e6e6)" />
+              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: 'var(--pu2e-cinza-letra, #5b5a5a)' }} stroke="var(--pu2e-eixo, #c6c6c6)" />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--pu2e-cinza-letra, #5b5a5a)' }} stroke="var(--pu2e-eixo, #c6c6c6)" width={44} />
+              <Tooltip cursor={{ fill: 'var(--pu2e-realce, rgba(0,0,0,0.04))' }} contentStyle={estiloTooltip} formatter={(v: number, nome: string) => [formatarNumero(v), nome]} />
               <Legend wrapperStyle={{ fontSize: 13 }} />
               {series
                 .filter((s) => visiveis.has(s.tipo))
@@ -273,11 +273,11 @@ export const AbaMensal: React.FC<Props> = ({ dados, meses, series, tempo, upjs, 
         <div className="pu2-est-grafico" style={{ height: 260 }} role="img" aria-label={`Gráfico: ${tempo.rotulo}`}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={pontosTempo} margin={{ top: 16, right: 16, bottom: 4, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#e6e6e6" />
-              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: '#5b5a5a' }} stroke="#c6c6c6" />
-              <YAxis tick={{ fontSize: 12, fill: '#5b5a5a' }} stroke="#c6c6c6" width={44} unit=" h" />
+              <CartesianGrid vertical={false} stroke="var(--pu2e-grade, #e6e6e6)" />
+              <XAxis dataKey="rotulo" tick={{ fontSize: 12, fill: 'var(--pu2e-cinza-letra, #5b5a5a)' }} stroke="var(--pu2e-eixo, #c6c6c6)" />
+              <YAxis tick={{ fontSize: 12, fill: 'var(--pu2e-cinza-letra, #5b5a5a)' }} stroke="var(--pu2e-eixo, #c6c6c6)" width={44} unit=" h" />
               <Tooltip
-                cursor={{ fill: 'rgba(0,0,0,0.04)' }}
+                cursor={{ fill: 'var(--pu2e-realce, rgba(0,0,0,0.04))' }}
                 contentStyle={estiloTooltip}
                 formatter={(v: number, _n: string, item: { payload?: { temDado?: boolean } }) => [item.payload?.temDado ? formatarDuracao(v) : 'sem dados', 'Tempo médio']}
               />

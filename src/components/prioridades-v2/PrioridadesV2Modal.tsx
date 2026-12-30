@@ -14,6 +14,7 @@ import '@fontsource/montserrat/700.css';
 import '@fontsource/montserrat/800.css';
 import './prioridadesV2.css';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSettings } from '../../contexts/SettingsContext';
 import { usePermissoes } from '../../contexts/PermissoesContext';
 import {
   listarTiposPrioridade,
@@ -36,11 +37,14 @@ import { LogAcessosV2 } from './LogAcessosV2';
 import { ehPerfilGestao, ehPerfilUpj } from './prioridadesV2Rotulos';
 import { NovaAnotacaoV2 } from './NovaAnotacaoV2';
 import { PainelLateralV2, type PaginaExtraV2 } from './PainelLateralV2';
+import { PreferenciasV2 } from './PreferenciasV2';
 import { EstatisticasV2 } from './estatisticas/EstatisticasV2';
 import { TelaInicialV2 } from './TelaInicialV2';
 import { limparPrioridadesV2Sessao, recarregarPrioridadesV2 } from './prioridadesV2Sessao';
+import { usePreferenciasApps } from './usePreferenciasApps';
 import { usePrioridadesV2 } from './usePrioridadesV2';
 import fundo from './assets/fundo-painel.png';
+import fundoEscuro from './assets/fundo-painel-escuro.png';
 import logo from './assets/logo-prioridades.png';
 
 interface Props {
@@ -67,9 +71,13 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   const { isAdmin } = usePermissoes();
   const { user } = useAuth();
   const estado = usePrioridadesV2(isOpen);
+  const { darkMode: escuro, toggleDarkMode } = useSettings();
+  const preferencias = usePreferenciasApps(isOpen, user?.id ?? null);
   const [recolhido, setRecolhido] = useState(false);
+  // Celular: o painel lateral vira um menu que abre por cima do conteúdo.
+  const [menuAberto, setMenuAberto] = useState(false);
   const [retorno, setRetorno] = useState<string | null>(null);
-  // Créditos e Estatísticas são páginas só da v2 (o tipo de tela da v1 não as conhece): fecham ao navegar.
+  // Créditos, Estatísticas e Preferências são páginas só da v2 (o tipo de tela da v1 não as conhece): fecham ao navegar.
   const [paginaExtra, setPaginaExtra] = useState<PaginaExtraV2 | null>(null);
   const creditosAbertos = paginaExtra === 'creditos';
   // Histórico Geral: o Atendente vê só as próprias; os demais podem restringir.
@@ -192,16 +200,23 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
     if (!isOpen) return;
     const aoTeclar = (e: KeyboardEvent) => {
       // Esc fecha só quando nenhum diálogo próprio está aberto.
-      if (e.key === 'Escape' && !document.querySelector('.pu2-dialogo-fundo')) onClose();
+      if (e.key !== 'Escape' || document.querySelector('.pu2-dialogo-fundo')) return;
+      if (menuAberto) setMenuAberto(false);
+      else onClose();
     };
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, menuAberto]);
 
   // Mensagem de retorno some ao trocar de tela.
   useEffect(() => {
     if (estado.tela.tipo !== 'inicial') setRetorno(null);
   }, [estado.tela]);
+
+  // Escolher um item do menu do celular fecha o menu.
+  useEffect(() => {
+    setMenuAberto(false);
+  }, [tela, paginaExtra]);
 
   if (!isOpen) return null;
 
@@ -223,6 +238,20 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
     if (estado.carregando) return <p className="pu2-carregando">Carregando…</p>;
 
     if (creditosAbertos) return <CreditosV2 onVoltar={() => setPaginaExtra(null)} />;
+    if (paginaExtra === 'preferencias') {
+      return (
+        <PreferenciasV2
+          primeiroNome={estado.primeiroNome}
+          apelido={preferencias.apelido}
+          foto={preferencias.foto}
+          escuro={escuro}
+          onApelido={preferencias.mudarApelido}
+          onFoto={preferencias.mudarFoto}
+          onEscuro={(novo) => novo !== escuro && toggleDarkMode()}
+          onVoltar={() => setPaginaExtra(null)}
+        />
+      );
+    }
     if (paginaExtra === 'estatisticas' && ehGestor) {
       return <EstatisticasV2 upjs={estado.upjs} rotuloTipo={rotuloTipo} onVoltar={() => setPaginaExtra(null)} />;
     }
@@ -248,7 +277,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
           )}
           <TelaInicialV2
-            primeiroNome={estado.primeiroNome}
+            primeiroNome={preferencias.apelido ?? estado.primeiroNome}
             perfilEfetivo={pe}
             contadores={estado.contadores}
             podeCriar={podeCriar}
@@ -399,11 +428,22 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   })();
 
   return (
-    <div className="pu2 fixed inset-0 z-[9999] flex flex-col" role="dialog" aria-modal="true" aria-label="Prioridades e Urgências">
+    <div className="pu2 fixed inset-0 z-[9999] flex flex-col" data-tema={escuro ? 'escuro' : 'claro'} role="dialog" aria-modal="true" aria-label="Prioridades e Urgências">
       <header className="pu2-topo">
         <div className="pu2-topo-titulo">
+          <button
+            type="button"
+            className="pu2-topo-menu"
+            onClick={() => setMenuAberto((m) => !m)}
+            aria-expanded={menuAberto}
+            aria-label={menuAberto ? 'Fechar o menu' : 'Abrir o menu'}
+          >
+            <Icone nome="menu" tamanho={22} />
+          </button>
           <img src={logo} alt="" />
-          <span>PRIORIDADES e URGÊNCIAS | TJSP ATENDE</span>
+          <span>
+            PRIORIDADES e URGÊNCIAS<span className="pu2-so-largo"> | TJSP ATENDE</span>
+          </span>
         </div>
         <div className="pu2-topo-acoes">
           <button
@@ -411,9 +451,10 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
             className="pu2-topo-botao"
             onClick={() => recarregarPrioridadesV2(estado.tela)}
             title="Atualizar (como o F5, mantendo esta tela)"
+            aria-label="Atualizar"
           >
             <Icone nome="fechar" tamanho={16} />
-            Atualizar
+            <span className="pu2-so-largo">Atualizar</span>
           </button>
           <button type="button" className="pu2-topo-botao" onClick={fechar} title="Fechar (Esc)">
             Fechar
@@ -421,11 +462,12 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
         </div>
       </header>
 
-      <div className="pu2-corpo">
+      <div className={`pu2-corpo${menuAberto ? ' menu-aberto' : ''}`}>
         <PainelLateralV2
           perfil={estado.perfil}
           perfilEfetivo={pe}
-          nomeCompleto={estado.nomeCompleto}
+          nome={preferencias.apelido ?? estado.nomeCompleto}
+          foto={preferencias.foto}
           upjs={estado.upjs}
           contadores={estado.contadores}
           tela={estado.tela}
@@ -437,12 +479,22 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           temEstatisticas={ehGestor}
           recolhido={recolhido}
           alternarRecolhido={() => setRecolhido((r) => !r)}
-          abrirPagina={setPaginaExtra}
+          abrirPagina={(p) => {
+            setPaginaExtra(p);
+            setMenuAberto(false);
+          }}
           paginaAtiva={paginaExtra}
         />
-        <main className="pu2-principal" style={{ backgroundImage: `linear-gradient(to left, transparent 1840px, #e9e9e9 1910px), url(${fundo})` }}>
+        {menuAberto && <button type="button" className="pu2-cortina" onClick={() => setMenuAberto(false)} aria-label="Fechar o menu" />}
+        <main
+          className="pu2-principal"
+          style={{
+            backgroundImage: `linear-gradient(to left, transparent 1840px, ${escuro ? '#1b1c1e' : '#e9e9e9'} 1910px), url(${escuro ? fundoEscuro : fundo})`,
+          }}
+        >
           <div className={`pu2-principal-conteudo${telaInicialAberta ? ' pu2-principal-conteudo-inicial' : ''}`}>{conteudo}</div>
-        </main>      </div>
+        </main>
+      </div>
     </div>
   );
 };

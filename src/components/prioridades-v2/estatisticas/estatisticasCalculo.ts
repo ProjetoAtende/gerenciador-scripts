@@ -20,13 +20,16 @@ import type { CategoriaAnotacao } from '../../prioridades/prioridadesCategorias'
  * As combinações usadas nos gráficos mensais foram conferidas no validador de
  * paleta (daltonismo e contraste) na ordem em que aparecem; o violeta só entra
  * quando as cores do app se esgotam (5.ª série das UPJs).
+ *
+ * Tema escuro: as variáveis `--pu2e-*` (prioridadesV2.css) trazem tons próprios, conferidos
+ * no mesmo validador sobre o fundo escuro. A impressão não as define e sai clara.
  */
 export const CORES_APP = {
-  dourado: '#b8620f', // etiqueta "Nova"
-  vermelho: '#a11116', // etiquetas "Devolvida" e "Retornada"
-  verde: '#10a137', // cor de sucesso do app
-  framboesa: '#c2185b', // etiqueta "Reiterada"
-  violeta: '#6250d6', // fora do app: só na 5.ª série
+  dourado: 'var(--pu2e-dourado, #b8620f)', // etiqueta "Nova"
+  vermelho: 'var(--pu2e-vermelho, #a11116)', // etiquetas "Devolvida" e "Retornada"
+  verde: 'var(--pu2e-verde, #10a137)', // cor de sucesso do app
+  framboesa: 'var(--pu2e-framboesa, #c2185b)', // etiqueta "Reiterada"
+  violeta: 'var(--pu2e-violeta, #6250d6)', // fora do app: só na 5.ª série
 } as const;
 /** Gráficos de uma série só (rankings e tempos): o dourado da etiqueta "Nova". */
 export const COR_UNICA = CORES_APP.dourado;

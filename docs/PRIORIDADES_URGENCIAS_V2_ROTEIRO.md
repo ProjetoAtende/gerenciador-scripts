@@ -121,6 +121,29 @@ testes e na produção em 30/12/2026 (backup antes; anotações conferidas, sem 
 - **Celular** (até 760 px): o painel lateral vira menu e os campos ocupam a largura toda. As
   regras são `@media screen`, para não atingir a impressão.
 
+## v3.0, Pacote 4: aplicativo Prazos das UPJs (30/12/2026)
+
+Mockup aprovado e telas testadas pelo Celso. Banco de testes e de produção atualizados em
+30/12/2026 (backup antes; anotações conferidas, sem mudança). Branch `prazos-upjs-pacote-4`.
+
+- **Banco:** migration `20261230230000_prazos_upjs.sql`, aditiva. Tabelas `prazos_*` sem acesso
+  direto: tudo passa pelas funções `prazos_*`, que decidem o que cada perfil vê e faz. Teste:
+  `scripts/prioridades-v2/teste-v3-pacote-4.sql`; dados fictícios: `massa-pacote-4.sql`.
+- **Telas:** `src/components/prazos-upjs/` e `src/services/prazosUpjsService.ts`. Reaproveita a
+  moldura e `prioridadesV2.css`; `prazosUpjs.css` troca `--pu2-vermelho` e `--pu2-cor-rgb` pelo
+  dourado. Cor da identidade nova em `prioridadesV2.css` deve usar essas variáveis.
+- **Perfis:** Gestor informa e corrige todas as UPJs; Curador (o Conferente Designado do
+  Prioridades) consulta e vê o Histórico; Atendente consulta; Coordenador informa, corrige e
+  designa na própria UPJ; Informante informa as categorias designadas; as demais pessoas da UPJ
+  só consultam a própria UPJ.
+- **Contas:** Em Dia = dia do informe; Mês = dia 1; Quinzena = 1 ou 16; Semana = 1, 8, 15, 22 ou
+  29 (sem a 5.ª em fevereiro de 28 dias); Outros é texto e não entra nas contas. A regra existe no
+  banco (`prazos_data_ref`) e em `prazosRegras.ts`: mudar uma exige mudar a outra. Nos prazos
+  detalhados vale o mais antigo.
+- **Card:** `home.card.prazos_upjs`. Quem é designado Informante recebe na hora; os demais, pelo
+  Boss Only.
+- **Gráficos:** a tela só avisa "Em breve"; fica para o Pacote 5.
+
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 
 **Problema:** na primeira semana de uso, o número do painel lateral não batia com o da lista

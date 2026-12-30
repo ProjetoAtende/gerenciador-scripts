@@ -13,6 +13,8 @@ import { useSettings } from '../contexts/SettingsContext';
 import { HomeInstitutionalHeader } from '../components/HomeInstitutionalHeader';
 import { lerPrioridadesSessao } from '../components/prioridades/prioridadesSessao';
 import { lerPrioridadesV2Sessao } from '../components/prioridades-v2/prioridadesV2Sessao';
+import { lerPrazosSessao } from '../components/prazos-upjs/prazosSessao';
+import logoPrazosUpjs from '../components/prazos-upjs/assets/logo-prazos.png';
 import logoPrioridadesV2 from '../components/prioridades-v2/assets/logo-prioridades.png';
 // Barra de visualização simulada preservada em ../components/HomeVisualizacaoSimulada.tsx (desativada).
 
@@ -33,6 +35,7 @@ const AtendeStackModal = lazy(() =>
 const PrioridadesModal = lazy(() => import('../components/prioridades/PrioridadesModal'));
 // Versão nova (em teste). A v1 acima continua disponível como backup.
 const PrioridadesV2Modal = lazy(() => import('../components/prioridades-v2/PrioridadesV2Modal'));
+const PrazosUpjsModal = lazy(() => import('../components/prazos-upjs/PrazosUpjsModal'));
 
 const containerVariants = {
   hidden: {},
@@ -59,6 +62,7 @@ const HOME_MODALS = {
   atendeStack: false,
   prioridades: false,
   prioridadesV2: false,
+  prazosUpjs: false,
 } as const;
 
 type HomeModalKey = keyof typeof HOME_MODALS;
@@ -117,6 +121,14 @@ const HOME_CARD_CONFIGS: HomeCardConfig[] = [
     modal: 'prioridadesV2',
     permissionCode: 'home.card.prioridades_urgencias_v2',
     imagem: logoPrioridadesV2,
+  },
+  {
+    titulo: 'Prazos das UPJs',
+    descricao: 'Prazos de cumprimento informados pelas UPJs',
+    cor: 'bg-gradient-to-br from-amber-100 via-yellow-100 to-orange-100 dark:from-amber-900/30 dark:via-yellow-900/30 dark:to-orange-900/30',
+    modal: 'prazosUpjs',
+    permissionCode: 'home.card.prazos_upjs',
+    imagem: logoPrazosUpjs,
   },
   {
     // Versão antiga (v1), mantida como reserva enquanto a v2 se firma.
@@ -185,6 +197,9 @@ export default function Home() {
     const sessaoV2 = lerPrioridadesV2Sessao();
     if (sessaoV2?.reabrir) {
       setModals((prev) => ({ ...prev, prioridadesV2: true }));
+    }
+    if (lerPrazosSessao()?.reabrir) {
+      setModals((prev) => ({ ...prev, prazosUpjs: true }));
     }
   }, []);
 
@@ -428,6 +443,12 @@ export default function Home() {
       {modals.prioridadesV2 && (
         <Suspense fallback={null}>
           <PrioridadesV2Modal isOpen onClose={() => toggleModal('prioridadesV2')} />
+        </Suspense>
+      )}
+
+      {modals.prazosUpjs && (
+        <Suspense fallback={null}>
+          <PrazosUpjsModal isOpen onClose={() => toggleModal('prazosUpjs')} />
         </Suspense>
       )}
 

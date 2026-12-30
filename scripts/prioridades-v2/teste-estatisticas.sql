@@ -186,9 +186,10 @@ BEGIN
   END IF;
   SELECT count(*) INTO v_n FROM jsonb_array_elements(v_r->'coorte') c
    WHERE (c->>'aprovada')::boolean <> EXISTS (SELECT 1 FROM prioridades_anotacoes a WHERE a.id = (c->>'anotacao_id')::bigint
-                                               AND a.status::text LIKE 'upj-%')
+                                               -- v3 (1.1.7): a excluída pelo Gestor foi aprovada antes.
+                                               AND (a.status::text LIKE 'upj-%' OR a.excluida_em IS NOT NULL))
       OR (c->>'reprovada')::boolean <> EXISTS (SELECT 1 FROM prioridades_anotacoes a WHERE a.id = (c->>'anotacao_id')::bigint
-                                                AND a.status = 'gestor-rejeitada');
+                                                AND a.status = 'gestor-rejeitada' AND a.excluida_em IS NULL);
   IF v_n <> 0 THEN RAISE EXCEPTION '7b falhou: % anotações com destino diferente da situação atual', v_n; END IF;
   v_ok := array_append(v_ok, format('7 Criadas em novembro que foram à conferência: %s; aprovadas %s, devolvidas %s, reprovadas %s (até hoje)',
     v_esperado,

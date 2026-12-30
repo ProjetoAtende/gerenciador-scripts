@@ -20,7 +20,7 @@ DECLARE
   base jsonb := jsonb_build_object(
     'tipo_solicitante', 'autor-exequente', 'categoria', 'mle', 'tipo_prioridade', 'prazo-excedido',
     'evento_folha', '12', 'descricao_prioridade', 'Teste automático das correções de 28/11.',
-    'processo', '40005255120268260373',
+    'vara', 13, 'processo', '40005255120268260373',
     'nome_orgao_djen', 'UPJ da 11ª a 15ª Varas Cíveis - Foro Central Cível', 'upj_id',
     (SELECT id FROM public.prioridades_upjs WHERE codigo = 'FCC-11-15'));
 BEGIN

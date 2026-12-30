@@ -78,6 +78,8 @@ export const AbaAtendePeriodo: React.FC<Props> = ({
     () => [...conferencias].sort((a, b) => (b.fato.horas ?? 0) - (a.fato.horas ?? 0)),
     [conferencias]
   );
+  // Retida não é decisão de mérito: fica fora do percentual da 1.ª conferência.
+  const decididas = conferencias.filter((i) => i.fato.detalhe !== 'retida').length;
   const aprovadasNa1a = conferencias.filter((i) => i.fato.detalhe === 'aprovada').length;
 
   // Atendimentos: soma dos meses gravados quando o período cobre meses inteiros.
@@ -234,15 +236,15 @@ export const AbaAtendePeriodo: React.FC<Props> = ({
           <CartaoMetrica titulo="Aprovadas por atendimentos resolvidos" valor={formatarPercentual(percentual(itens.aprovada.length, calculado))} />
           <CartaoMetrica
             titulo="Aprovadas na 1.ª conferência"
-            valor={formatarPercentual(percentual(aprovadasNa1a, conferencias.length))}
-            nota={`${formatarNumero(aprovadasNa1a)} de ${formatarNumero(conferencias.length)} conferidas no período`}
+            valor={formatarPercentual(percentual(aprovadasNa1a, decididas))}
+            nota={`${formatarNumero(aprovadasNa1a)} de ${formatarNumero(decididas)} conferidas no período`}
           />
         </div>
       </Secao>
 
       <Secao
         titulo="Tempo de conferência"
-        ajuda="Da criação da anotação até a primeira decisão do Gestor ou Conferente (aprovar, devolver ou reprovar), contando só dias com expediente. Entram as anotações conferidas no período."
+        ajuda="Da criação da anotação até a primeira decisão do Gestor ou Conferente (aprovar, devolver, reter ou reprovar), contando só dias com expediente. Entram as anotações conferidas no período."
         acoes={
           <button
             type="button"

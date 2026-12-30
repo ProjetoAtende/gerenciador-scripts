@@ -51,6 +51,7 @@ interface Props {
 const LISTAS: Record<ChaveLista, { titulo: string; icone: NomeIcone }> = {
   'ag-conferencia': { titulo: 'Ag. Conferência', icone: 'ag-conferencia' },
   devolvidas: { titulo: 'Devolvidas', icone: 'devolvidas' },
+  retidas: { titulo: 'Retidas', icone: 'retidas' },
   aprovadas: { titulo: 'Aprovadas', icone: 'aprovadas' },
   reprovadas: { titulo: 'Reprovadas', icone: 'reprovadas' },
   urgentissimas: { titulo: 'Urgentíssimas', icone: 'urgentissimas' },
@@ -159,8 +160,10 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           void atualizar();
         });
       }
+      // 1.1.5: quem criou não confere (o servidor também recusa).
+      const minhaParaConferir = a.criador_id === user?.id && perfil?.perfil !== 'gestor';
       const modo: ModoDetalhe =
-        a.status === 'gestor-conferencia' && podeConferir
+        a.status === 'gestor-conferencia' && podeConferir && !minhaParaConferir
           ? 'conferencia'
           : (a.status === 'upj-pendente' || a.status === 'upj-analisada') && podeAnalisar
             ? 'analise'
@@ -171,7 +174,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
                 : 'consulta';
       irPara({ tipo: 'detalhe', anotacaoId: a.id, modo });
     },
-    [perfilEfetivo, isAdmin, irPara, recarregarListas, atualizar]
+    [perfilEfetivo, perfil?.perfil, user?.id, isAdmin, irPara, recarregarListas, atualizar]
   );
 
   const aposAcao = useCallback(
@@ -312,6 +315,18 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           perfilEfetivo={pe}
           rotuloTipo={rotuloTipo}
           rotuloSolicitante={rotuloSolicitante}
+          // Recategorizada pela UPJ: ela já abriu a anotação (o servidor também recusa).
+          podeExcluir={ehGestor && !(emFoco.categoria_alterada_em && emFoco.data_remessa_upj && emFoco.categoria_alterada_em >= emFoco.data_remessa_upj)}
+          podeEncerrarRetencao={
+            ehPerfilGestao(pe) && (ehGestor || emFoco.conferente_vinculado_id === user?.id || emFoco.conferido_por_id === user?.id)
+          }
+          nota={
+            ehPerfilGestao(pe) && estado.perfil?.perfil !== 'gestor' && emFoco.status === 'gestor-conferencia' && emFoco.criador_id === user?.id
+              ? 'Você criou esta anotação. A conferência será feita por outra pessoa.'
+              : modo === 'conferencia' && emFoco.retencao_desfecho === 'conferencia' && emFoco.retencao_resultado
+                ? `${emFoco.retencao_resultado} Confira se esta ainda deve ser enviada.`
+                : null
+          }
           onConcluir={aposAcao}
           onVoltar={() => (ultimaLista ? irPara({ tipo: 'lista', grupo: ultimaLista }) : estado.voltarInicial())}
         />
@@ -425,7 +440,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           abrirPagina={setPaginaExtra}
           paginaAtiva={paginaExtra}
         />
-        <main className="pu2-principal" style={{ backgroundImage: `url(${fundo})` }}>
+        <main className="pu2-principal" style={{ backgroundImage: `linear-gradient(to left, transparent 1840px, #e9e9e9 1910px), url(${fundo})` }}>
           <div className={`pu2-principal-conteudo${telaInicialAberta ? ' pu2-principal-conteudo-inicial' : ''}`}>{conteudo}</div>
         </main>      </div>
     </div>

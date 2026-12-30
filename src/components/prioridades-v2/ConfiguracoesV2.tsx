@@ -2,6 +2,7 @@
  * Configurações do Gestor no visual da v2: visão da fila, dias sem expediente
  * e regras especiais por UPJ. Item F (etapa 2): a regra passa a considerar também a
  * Categoria da Anotação ("Todas" ou uma específica), na tabela nova da v2.
+ * v3 (1.1.6): a regra também pode valer para "Todos os tipos".
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import type { CatalogoItem } from '../../services/prioridadesService';
@@ -19,6 +20,9 @@ import type { CategoriaAnotacao } from '../../types/Prioridades';
 import type { Upj } from '../../types/Prioridades';
 import { Icone } from './Icone';
 import { faixaVaras, upjCurta } from './prioridadesV2Rotulos';
+
+/** Valor de "Todos os tipos" no campo (vazio = ainda não escolhido). No banco, é nulo. */
+const TODOS_OS_TIPOS = '*';
 
 interface Props {
   upjs: Upj[];
@@ -55,7 +59,7 @@ export const ConfiguracoesV2: React.FC<Props> = ({ upjs, somenteVinculadas, onVo
 
   useEffect(() => {
     setTextoRegra(
-      regras.find((r) => r.upj_id === upjId && r.tipo_prioridade === tipo && (r.categoria ?? '') === categoria)?.texto ?? ''
+      regras.find((r) => r.upj_id === upjId && (r.tipo_prioridade ?? TODOS_OS_TIPOS) === tipo && (r.categoria ?? '') === categoria)?.texto ?? ''
     );
   }, [regras, upjId, tipo, categoria]);
 
@@ -97,7 +101,7 @@ export const ConfiguracoesV2: React.FC<Props> = ({ upjs, somenteVinculadas, onVo
   };
 
   const salvarRegra = async () => {
-    const r = await salvarRegraV2(upjId, tipo, categoria || null, textoRegra);
+    const r = await salvarRegraV2(upjId, tipo === TODOS_OS_TIPOS ? null : tipo, categoria || null, textoRegra);
     if (!r.sucesso) {
       mostrar(null, r.erro ?? 'Não foi possível salvar a regra.');
       return;
@@ -206,8 +210,8 @@ export const ConfiguracoesV2: React.FC<Props> = ({ upjs, somenteVinculadas, onVo
         <h3 className="pu2-secao-rotulo">Regras especiais das UPJs</h3>
         <div className="pu2-bloco pu2-bloco-esquerda">
           <p className="pu2-ajuda" style={{ margin: 0 }}>
-            Uma regra por UPJ, Categoria e Tipo. Com "Todas as categorias", o aviso aparece em qualquer categoria; com uma
-            categoria escolhida, só nela. O Atendente vê o texto ao escolher o tipo.
+            Uma regra por UPJ, Tipo e Categoria. Com "Todos os tipos" e "Todas as categorias", o aviso aparece em qualquer
+            anotação para a UPJ; com um tipo ou uma categoria, só nele(a). O Atendente vê o texto ao escolher o tipo.
           </p>
           <div className="pu2-linha-processo">
             <select className="pu2-selecao" value={upjId} onChange={(e) => setUpjId(e.target.value)} aria-label="UPJ">
@@ -220,6 +224,7 @@ export const ConfiguracoesV2: React.FC<Props> = ({ upjs, somenteVinculadas, onVo
             </select>
             <select className="pu2-selecao" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Tipo da Prioridade ou Urgência">
               <option value="">Tipo da Prioridade ou Urgência…</option>
+              <option value={TODOS_OS_TIPOS}>Todos os tipos</option>
               {tipos.map((t) => (
                 <option key={t.codigo} value={t.codigo}>
                   {t.label}
@@ -263,12 +268,12 @@ export const ConfiguracoesV2: React.FC<Props> = ({ upjs, somenteVinculadas, onVo
                       style={{ padding: 0, textAlign: 'left' }}
                       onClick={() => {
                         setUpjId(r.upj_id);
-                        setTipo(r.tipo_prioridade);
+                        setTipo(r.tipo_prioridade ?? TODOS_OS_TIPOS);
                         setCategoria(r.categoria ?? '');
                       }}
                     >
                       <strong>{nomeUpj(r.upj_id)}</strong> · {r.categoria ? rotuloCategoria(r.categoria as CategoriaAnotacao) : 'Todas as categorias'} ·{' '}
-                      {rotuloTipo(r.tipo_prioridade)}
+                      {r.tipo_prioridade ? rotuloTipo(r.tipo_prioridade) : 'Todos os tipos'}
                     </button>
                   </li>
                 ))}

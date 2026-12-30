@@ -112,11 +112,13 @@ export interface AlteracoesConferenciaV2 {
   observacao_adicional_atende?: string;
   observacao_adicional_gestor?: string;
   upj_id?: string;
+  /** Só na decisão 'reter': de 1 a 5 dias úteis. */
+  retencao_dias?: string;
 }
 
 export async function conferirAnotacaoV2(d: {
   anotacaoId: number;
-  decisao: 'aprovar' | 'devolver' | 'rejeitar';
+  decisao: 'aprovar' | 'devolver' | 'rejeitar' | 'reter';
   justificativa?: string;
   urgentissimo?: boolean;
   correcaoAutomatica?: boolean;
@@ -132,6 +134,47 @@ export async function conferirAnotacaoV2(d: {
     p_texto_correcao: d.textoCorrecao ?? null,
     p_alteracoes: d.alteracoes,
   });
+}
+
+/** 1.1.7: o Gestor exclui uma anotação ainda Nova (vira Reprovada, com justificativa automática). */
+export async function excluirNovaV2(anotacaoId: number): Promise<RespostaRpc> {
+  return rpc('prioridades_v2_excluir_nova', { p_anotacao_id: anotacaoId });
+}
+
+// ── v3, Pacote 2: Retida e Mudar Categoria ──────────────────────────────────
+
+export interface OpcoesRetencaoV2 {
+  /** Outras anotações do processo Novas ou Em Análise na UPJ. */
+  aguarda: { id: number; status: PrioridadeStatus }[];
+  /** Fim do prazo para 1, 2, 3, 4 e 5 dias úteis. */
+  prazos: string[];
+  /** Dias de semana sem expediente dentro do prazo maior (AAAA-MM-DD). */
+  sem_expediente: string[];
+}
+
+export async function opcoesRetencaoV2(anotacaoId: number): Promise<OpcoesRetencaoV2> {
+  const r = (await rpc('prioridades_v2_retencao_opcoes', { p_anotacao_id: anotacaoId })) as RespostaRpc & Partial<OpcoesRetencaoV2>;
+  return { aguarda: r.aguarda ?? [], prazos: r.prazos ?? [], sem_expediente: r.sem_expediente ?? [] };
+}
+
+/** Gestor/Conferente para de esperar: a anotação volta para Ag. Conferência. */
+export async function encerrarRetencaoV2(anotacaoId: number): Promise<RespostaRpc> {
+  return rpc('prioridades_v2_encerrar_retencao', { p_anotacao_id: anotacaoId });
+}
+
+/** UPJ muda a categoria: a anotação volta a ser Nova, com a mesma data de chegada. */
+export async function mudarCategoriaV2(anotacaoId: number, categoria: string): Promise<RespostaRpc> {
+  return rpc('prioridades_v2_mudar_categoria', { p_anotacao_id: anotacaoId, p_categoria: categoria });
+}
+
+/** Categorias sem nenhum Analista habilitado na UPJ da anotação (só para o aviso na tela). */
+export async function categoriasSemAnalistaV2(anotacaoId: number): Promise<string[]> {
+  const { data, error } = await supabase.rpc('prioridades_v2_categorias_sem_analista', { p_anotacao_id: anotacaoId });
+  if (error) {
+    console.error('[prioridadesV2Service] categoriasSemAnalistaV2:', error);
+    return [];
+  }
+  return (data ?? []) as string[];
 }
 
 // ── E: anotações anteriores com a resposta da UPJ ───────────────────────────
@@ -234,6 +277,7 @@ export async function aceitarRejeicaoRetornoV2(anotacaoId: number): Promise<Resp
 export type ChaveListaV2 =
   | 'ag-conferencia'
   | 'devolvidas'
+  | 'retidas'
   | 'aprovadas'
   | 'reprovadas'
   | 'urgentissimas'
@@ -329,7 +373,8 @@ export async function listarListaV2(f: FiltroListaV2): Promise<{
 export interface RegraEspecialV2 {
   id: string;
   upj_id: string;
-  tipo_prioridade: string;
+  /** null = todos os tipos */
+  tipo_prioridade: string | null;
   /** null = todas as categorias */
   categoria: string | null;
   texto: string;
@@ -344,11 +389,14 @@ export async function listarRegrasV2(): Promise<RegraEspecialV2[]> {
   return (data ?? []) as RegraEspecialV2[];
 }
 
-export async function salvarRegraV2(upjId: string, tipo: string, categoria: string | null, texto: string): Promise<RespostaRpc> {
+export async function salvarRegraV2(upjId: string, tipo: string | null, categoria: string | null, texto: string): Promise<RespostaRpc> {
   return rpc('prioridades_v2_regra_salvar', { p_upj_id: upjId, p_tipo: tipo, p_categoria: categoria, p_texto: texto });
 }
 
-/** Regras que valem para a combinação escolhida: as da categoria primeiro, depois as de "todas". */
+/**
+ * Regras que valem para a combinação escolhida, das mais específicas para as mais gerais.
+ * Regras diferentes com o mesmo texto aparecem uma vez só.
+ */
 export function regrasAplicaveis(
   regras: RegraEspecialV2[],
   upjId: string | null,
@@ -356,9 +404,23 @@ export function regrasAplicaveis(
   categoria: string
 ): RegraEspecialV2[] {
   if (!upjId || !tipo) return [];
+  const abrangencia = (r: RegraEspecialV2) => (r.categoria === null ? 1 : 0) + (r.tipo_prioridade === null ? 2 : 0);
+  const vistos = new Set<string>();
   return regras
-    .filter((r) => r.upj_id === upjId && r.tipo_prioridade === tipo && r.texto.trim() && (r.categoria === null || r.categoria === categoria))
-    .sort((x, y) => (x.categoria === null ? 1 : 0) - (y.categoria === null ? 1 : 0));
+    .filter(
+      (r) =>
+        r.upj_id === upjId &&
+        r.texto.trim() &&
+        (r.tipo_prioridade === null || r.tipo_prioridade === tipo) &&
+        (r.categoria === null || r.categoria === categoria)
+    )
+    .sort((x, y) => abrangencia(x) - abrangencia(y))
+    .filter((r) => {
+      const texto = r.texto.trim();
+      if (vistos.has(texto)) return false;
+      vistos.add(texto);
+      return true;
+    });
 }
 
 // ── B: designações (com a trava da UPJ do Coordenador) ──────────────────────

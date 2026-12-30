@@ -14,6 +14,7 @@ import type {
 export type ChaveLista =
   | 'ag-conferencia'
   | 'devolvidas'
+  | 'retidas'
   | 'aprovadas'
   | 'reprovadas'
   | 'urgentissimas'
@@ -74,7 +75,7 @@ function vinculadaAoUsuario(anotacao: AnotacaoLista, usuarioId: string | null): 
 }
 
 function restringeVinculo(chave: ChaveLista, ctx: ContextoLista): boolean {
-  if (chave !== 'ag-conferencia' && chave !== 'retornadas') return false;
+  if (chave !== 'ag-conferencia' && chave !== 'retornadas' && chave !== 'retidas') return false;
   if (ctx.perfilEfetivo === 'conferente') return true;
   return ctx.perfilEfetivo === 'gestor' && ctx.somenteVinculadas;
 }
@@ -107,6 +108,8 @@ export function anotacaoNaLista(
   switch (chave) {
     case 'ag-conferencia':
       return anotacao.status === 'gestor-conferencia';
+    case 'retidas':
+      return anotacao.status === 'gestor-retida';
     case 'devolvidas':
       return anotacao.status === 'gestor-devolvida';
     case 'aprovadas':

@@ -31,7 +31,7 @@ Levar o app a todas as UPJs, em três etapas:
 - **Pacotes npm com `npx npm@10 install ...`**: o npm 11 poda dependências opcionais do
   `package-lock.json` e o deploy usa npm 10.
 
-## Estado atual (06/12/2026)
+## Estado atual (30/12/2026)
 
 Tudo abaixo está na `main` e publicado. Em todos os casos, as migrations foram aplicadas na
 produção antes do merge.
@@ -45,10 +45,60 @@ produção antes do merge.
 | #5 | `ca3ff90` | 28/11 | Gerenciador (Pacote B): nome editado não volta mais; card da v1 obedece às permissões até para Admin |
 | #6 | `c3869e5` | 06/12 | **Pacote C**: listas e contadores calculados no servidor (ver abaixo) |
 | #8 | `09a7945` | 06/12 | **Estatísticas** para o Gestor (ver abaixo) |
-| #9 | (este PR) | 06/12 | Estatísticas: "Por categoria" e "Por atendente (%)" (pedido da Dra. Paula) |
+| #9 | `8d0bf00` | 06/12 | Estatísticas: "Por categoria" e "Por atendente (%)" (pedido da Dra. Paula) |
+| #10 | (este PR) | 30/12 | **v3.0, Pacotes 1 e 2** (ver abaixo) |
 
 Em 28/11/2026 também foram excluídas da produção as 68 anotações de teste que não eram da
 UPJ IX. O backup em JSON ficou fora do repositório.
+
+## v3.0, Pacote 1 (29/12/2026)
+
+Branch `prioridades-v3` (Pacotes 1 e 2 juntos). Migration `20261229220000_prioridades_v3_pacote_1.sql`:
+aplicada na produção em 30/12/2026, antes do merge, com backup e autorização do Celso.
+
+- **Vara obrigatória** ao criar, ao aprovar e na devolução com correção automática (v2; a v1 não exige).
+- **Formulário não se perde** (`novaAnotacaoApoio.ts`): rascunho em `sessionStorage`, por usuário e por
+  aba, 12 h, apagado ao enviar ou cancelar. A resposta tardia do Datajud só completa o que está em
+  aberto; não desfaz a da DJEN (`mesclarLocalizacao`).
+- **Categorias `email` e `fisicos`**; quadro único em `SeletorCategoria.tsx` (5 por linha, a fonte não
+  diminui). Analistas que tinham "todas" (nulo) ficaram com as 8 antigas gravadas; o Coordenador
+  habilita as novas. Analista cadastrado depois, com nulo, vê todas.
+- **Ninguém confere a própria anotação**: `prioridades_proximo_da_fila` pula quem está criando (vale
+  também para a v1) e `prioridades_v2_conferir` recusa. O Gestor de perfil é exceção.
+- **Regra especial para todos os tipos**: `tipo_prioridade` nulo.
+- **Exclusão de Nova pelo Gestor** (`prioridades_v2_excluir_nova`): vira Reprovada, com `excluida_em` e
+  evento `exclusao_gestor`; a UPJ não a vê em nenhuma lista e ela não conta como reprovação.
+- **A UPJ só vê o que foi enviado a ela**: em conferência, devolvidas e reprovadas ficam ocultas nas
+  listas, no Histórico Geral e nas anteriores do processo (vale também para a v1). Exceção: quem tem
+  designação ativa de Gestor ou Conferente. Regra em `prioridades_pode_ver` e `prioridades_v2_visiveis`.
+- **Tipos**: `erro-material` renomeado, com aviso novo; `tutela-urgencia` novo. **Fundo** no tamanho original, fixo.
+
+Testes: `scripts/prioridades-v2/teste-v3-pacote-1.sql` (12 grupos), mais os SQL anteriores e o Vitest.
+Rodar os SQL **um por vez**: em paralelo, a CLI do Supabase derruba a própria senha temporária.
+
+## v3.0, Pacote 2 (30/12/2026)
+
+Mesma branch do Pacote 1. Migrations `20261230100000` (só o status `gestor-retida`) e `20261230100100`
+(o restante), **nesta ordem**, depois da do Pacote 1: aplicadas na produção em 30/12/2026, antes do
+merge. A do Pacote 1 não roda de novo depois delas.
+
+- **Mudar Categoria** (`prioridades_v2_mudar_categoria`): Coordenador ou Analista; a anotação volta a ser
+  Nova, sem leitor, com a mesma `data_remessa_upj` (não zera o tempo de resposta nem conta como nova
+  chegada). Evento `mudanca_categoria`. Depois disso o Gestor não pode mais excluí-la.
+- **Retida** (`prioridades_v2_conferir`, decisão `reter`): 1 a 5 dias úteis, mesmo horário; exige UPJ, Vara,
+  Categoria e outra anotação do processo Nova ou Em Análise (`retida_aguarda`).
+- **Desfecho** (`prioridades_v2_avaliar_retidas`): pelo gatilho `prioridades_v2_retidas`, quando a anterior
+  sai de Nova/Em Análise, e pelo cron de 10 min, quando o prazo acaba. Anteriores todas Resolvidas:
+  Reprovada; alguma Retornada, Rejeitada ou excluída: Ag. Conferência; prazo acabou com alguma em
+  andamento: enviada à UPJ. `prioridades_v2_encerrar_retencao` volta para Ag. Conferência.
+- **Reiterada e Urgentíssima automática na UPJ** contam só o que já foi enviado a ela (vale para a v1).
+  No TJSP Atende, contam também as em conferência e devolvidas. Retida não conta nem recebe marca.
+- **Estatísticas**: a retenção encerra o tempo de conferência; os desfechos automáticos contam como
+  Aprovada ou Reprovada.
+- **v1**: não tem a lista Retidas nem os botões novos, mas mostra o status com o nome certo.
+- Telas: `RetencaoCategoria.tsx`, usadas em `DetalheAnotacaoV2.tsx`.
+
+Testes: `scripts/prioridades-v2/teste-v3-pacote-2.sql` (14 grupos) e `RetencaoCategoria.test.tsx`.
 
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 

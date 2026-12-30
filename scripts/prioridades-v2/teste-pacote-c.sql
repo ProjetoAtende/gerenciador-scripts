@@ -100,9 +100,9 @@ BEGIN
           v_c.reiteradas, v_c.urgentissimas, v_total, v_off;
       END IF;
     END LOOP;
-    IF v_n <> 11 THEN RAISE EXCEPTION '1 falhou: % listas no painel (esperado 11)', v_n; END IF;
+    IF v_n <> 12 THEN RAISE EXCEPTION '1 falhou: % listas no painel (esperado 12)', v_n; END IF;
 
-    v_ok := array_append(v_ok, format('1 %s (%s%s): 11 listas, painel = lista; vê %s anotações; Aprovadas=%s, Ag.Conf=%s, Novas=%s',
+    v_ok := array_append(v_ok, format('1 %s (%s%s): 12 listas, painel = lista; vê %s anotações; Aprovadas=%s, Ag.Conf=%s, Novas=%s',
       v_u.email, v_u.perfil, CASE WHEN v_u.vinc THEN ', só vinculadas' ELSE '' END, v_vis,
       (SELECT total FROM public.prioridades_v2_contadores(v_u.perfil, v_u.vinc) WHERE chave = 'aprovadas'),
       (SELECT total FROM public.prioridades_v2_contadores(v_u.perfil, v_u.vinc) WHERE chave = 'ag-conferencia'),

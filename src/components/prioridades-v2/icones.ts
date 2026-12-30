@@ -146,6 +146,18 @@ export const ICONES = {
  "cat-audiencias": {
   "viewBox": "0 0 2048 2048",
   "body": "<path fill=\"currentColor\" d=\"M490 1343q-25 0-48-10t-42-28L37 942Q0 905 0 852q0-27 10-50t27-40t41-27t50-10t49 9t42 28l362 362q18 18 27 41t10 50q0 26-10 49t-27 41t-41 28t-50 10m724-724q-25 0-48-10t-42-28L762 219q-38-38-38-91q0-27 10-50t27-40t41-28t50-10q53 0 90 37l363 363q18 18 27 41t10 50q0 26-10 49t-27 41t-41 28t-50 10m-520 391L332 648l316-316l362 362zm1244 838q19 19 19 45t-19 45t-45 19t-45-19L897 988l91-91zM0 1920h1024v128H0zm128-256h768v128H128z\"/>"
+ },
+ "cat-email": {
+  "viewBox": "0 0 24 24",
+  "body": "<path fill=\"currentColor\" d=\"M3 4h18a2 2 0 0 1 2 1.7L12 13 1 5.7A2 2 0 0 1 3 4\"/><path fill=\"currentColor\" d=\"m1 8.2 10.45 6.9a1 1 0 0 0 1.1 0L23 8.2V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z\"/>"
+ },
+ "cat-fisicos": {
+  "viewBox": "0 0 24 24",
+  "body": "<path fill=\"currentColor\" d=\"M2 3h20a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1\"/><path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M2.5 9.5h19V19a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM9 12a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2z\"/>"
+ },
+  "retidas": {
+  "viewBox": "0 0 24 24",
+  "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21M8 7h2.8v10H8zm5.2 0H16v10h-2.8z\"/>"
  }
 } as const;
 

@@ -40,14 +40,16 @@ BEGIN
 
   r := public.prioridades_v2_criar_anotacao(base || jsonb_build_object('processo', '40005255120268260373',
          'nome_orgao_djen', 'UPJ da 11ª a 15ª Varas Cíveis - Foro Central Cível', 'upj_id', v_upj9,
-         'urgentissimo', true, 'descricao_resumida', 'Resumo do teste'));
+         'vara', 13, 'urgentissimo', true, 'descricao_resumida', 'Resumo do teste'));
   IF NOT (r->>'sucesso')::boolean THEN RAISE EXCEPTION 'C3 falhou (redistribuído à UPJ IX recusado): %', r; END IF;
   v_id := (r->>'anotacao_id')::bigint;
   SELECT * INTO v_row FROM prioridades_anotacoes WHERE id = v_id;
   IF v_row.urgentissimo THEN RAISE EXCEPTION 'D1 falhou: Atendente conseguiu marcar Urgentíssima'; END IF;
   IF v_row.descricao_resumida IS DISTINCT FROM 'Resumo do teste' THEN RAISE EXCEPTION 'G1 falhou: resumida = %', v_row.descricao_resumida; END IF;
-  IF v_row.vara IS NOT NULL THEN RAISE EXCEPTION 'A1 falhou: Vara deveria ficar vazia'; END IF;
-  v_ok := array_append(v_ok, 'C3 Atendente: 0373 hoje na UPJ IX é aceito (Vara vazia, sem Urgentíssima, com Resumida)');
+  -- Desde o Pacote 1 da v3 a Vara é obrigatória; as anotações antigas sem Vara continuam
+  -- existindo, e A3-A6 testam o complemento delas.
+  UPDATE prioridades_anotacoes SET vara = NULL, vara_fonte = NULL WHERE id = v_id;
+  v_ok := array_append(v_ok, 'C3 Atendente: 0373 hoje na UPJ IX é aceito (sem Urgentíssima, com Resumida)');
 
   r := public.prioridades_v2_criar_anotacao(base || jsonb_build_object('processo', '99001013920268260100',
          'descricao_resumida', repeat('x', 101)));
@@ -81,7 +83,7 @@ BEGIN
   r := public.prioridades_v2_criar_anotacao(base || jsonb_build_object('processo', '40005255120268260373'));
   IF NOT COALESCE((r->>'pode_excecao')::boolean, false) THEN RAISE EXCEPTION 'C4 falhou: Gestor não recebeu a opção de exceção: %', r; END IF;
   r := public.prioridades_v2_criar_anotacao(base || jsonb_build_object('processo', '40005255120268260373',
-         'competencia_excecao', 'Redistribuído; ainda sem publicação.', 'upj_id', v_upj9, 'urgentissimo', true));
+         'competencia_excecao', 'Redistribuído; ainda sem publicação.', 'upj_id', v_upj9, 'vara', 12, 'urgentissimo', true));
   IF NOT (r->>'sucesso')::boolean THEN RAISE EXCEPTION 'C5 falhou: %', r; END IF;
   v_id2 := (r->>'anotacao_id')::bigint;
   SELECT * INTO v_row FROM prioridades_anotacoes WHERE id = v_id2;

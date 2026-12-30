@@ -17,6 +17,8 @@ export const ICONE_CATEGORIA: Record<CategoriaAnotacao, NomeIcone> = {
   movimentacao: 'cat-movimentacao',
   publicacao: 'cat-publicacao',
   audiencias: 'cat-audiencias',
+  email: 'cat-email',
+  fisicos: 'cat-fisicos',
 };
 
 /** Sigla curta da categoria, na etiqueta vermelha dos cartões (maquetes 003/004). */
@@ -29,6 +31,8 @@ export const SIGLA_CATEGORIA: Record<CategoriaAnotacao, string> = {
   movimentacao: 'MOV',
   publicacao: 'PUB',
   audiencias: 'AUD',
+  email: 'EML',
+  fisicos: 'FIS',
 };
 
 /** Cor da etiqueta de status: as que pedem ação têm cor própria; as encerradas, cinza. */
@@ -42,6 +46,8 @@ export function classeEtiquetaStatus(status: PrioridadeStatus): string {
     case 'gestor-devolvida':
     case 'upj-devolvida':
       return 'pu2-etiqueta-alerta';
+    case 'gestor-retida':
+      return 'pu2-etiqueta-retida';
     case 'upj-resolvida':
       return 'pu2-etiqueta-sucesso';
     default:

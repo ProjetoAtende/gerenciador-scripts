@@ -12,6 +12,9 @@
  *  E  Anotações dos últimos 120 dias com a resposta da UPJ em destaque e botão Copiar.
  *  F  Regras especiais por UPJ + Categoria + Tipo.
  *  G  Descrição Resumida, opcional (até 100 caracteres).
+ *
+ * v3, Pacote 1 (29/12/2026): Vara obrigatória; o preenchimento fica guardado como rascunho
+ * e a resposta tardia do Datajud não esconde nem desfaz nada (ver novaAnotacaoApoio.ts).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PerfilUsuarioPrioridades, TipoPrioridade, TipoSolicitante, Upj } from '../../types/Prioridades';
@@ -20,7 +23,6 @@ import { inferirSistemaPorCnj } from '../../services/prioridadesSistemaCnj';
 import { listarTiposPrioridade, listarTiposSolicitante, listarUpjs } from '../../services/prioridadesService';
 import type { CatalogoItem } from '../../services/prioridadesService';
 import {
-  completarLocalizacaoDepois,
   criarAnotacaoV2,
   listarAnterioresV2,
   listarRegrasV2,
@@ -33,10 +35,11 @@ import {
 } from '../../services/prioridadesV2Service';
 import { AnterioresV2 } from './AnterioresV2';
 import { ConsultaAnotacaoV2 } from './DetalheAnotacaoV2';
-import { CATEGORIAS_ANOTACAO } from '../prioridades/prioridadesCategorias';
+import { SeletorCategoria } from './SeletorCategoria';
 import { Icone } from './Icone';
-import { ICONE_CATEGORIA, faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
+import { faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
 import { LogoPlataforma } from './LogoPlataforma';
+import { lerRascunho, limparRascunho, mesclarLocalizacao, salvarRascunho } from './novaAnotacaoApoio';
 
 interface Props {
   perfil: PerfilUsuarioPrioridades | null;
@@ -45,6 +48,7 @@ interface Props {
 }
 
 const LIMITE_RESUMIDA = 100;
+const TODAS_AS_VARAS = Array.from({ length: 45 }, (_, i) => i + 1);
 
 const ESTADO_INICIAL: NovaAnotacaoPayloadV2 = {
   processo: '',
@@ -75,6 +79,9 @@ const Obrigatorio = () => (
   </span>
 );
 
+const upjIdDoResultado = (r: ResultadoLocalizacao, lista: Upj[]) =>
+  r.upj ? lista.find((u) => u.codigo === r.upj?.codigo)?.id ?? null : null;
+
 const STATUS_DJEN: Record<string, NovaAnotacaoPayloadV2['validacao_djen_status']> = {
   ok: 'localizado',
   vazio: 'sem_comunicacao',
@@ -83,7 +90,12 @@ const STATUS_DJEN: Record<string, NovaAnotacaoPayloadV2['validacao_djen_status']
 export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) => {
   const souGestor = perfil?.perfil === 'gestor';
 
-  const [form, setForm] = useState<NovaAnotacaoPayloadV2>(ESTADO_INICIAL);
+  const usuarioId = perfil?.usuario_id ?? null;
+  // Lido uma vez, ao abrir a tela.
+  const [rascunho] = useState(() => lerRascunho(usuarioId));
+  const [avisoRascunho, setAvisoRascunho] = useState(rascunho !== null);
+
+  const [form, setForm] = useState<NovaAnotacaoPayloadV2>(rascunho?.form ?? ESTADO_INICIAL);
   const [tiposSolicitante, setTiposSolicitante] = useState<CatalogoItem[]>([]);
   const [tiposPrioridade, setTiposPrioridade] = useState<CatalogoItem[]>([]);
   const [upjs, setUpjs] = useState<Upj[]>([]);
@@ -97,31 +109,33 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   );
 
   const [consultando, setConsultando] = useState(false);
-  const [localizacao, setLocalizacao] = useState<ResultadoLocalizacao | null>(null);
-  const [falhaLocalizacao, setFalhaLocalizacao] = useState<string | null>(null);
-  const [datajudPendente, setDatajudPendente] = useState(false);
-  const [avisoDatajud, setAvisoDatajud] = useState<string | null>(null);
+  const [localizacao, setLocalizacao] = useState<ResultadoLocalizacao | null>(rascunho?.localizacao ?? null);
+  const [falhaLocalizacao, setFalhaLocalizacao] = useState<string | null>(rascunho?.falhaLocalizacao ?? null);
+  const [datajudPendente, setDatajudPendente] = useState(rascunho?.datajudPendente ?? false);
+  const [avisoDatajud, setAvisoDatajud] = useState<string | null>(rascunho?.avisoDatajud ?? null);
 
-  const [excecaoAberta, setExcecaoAberta] = useState(false);
-  const [excecaoTexto, setExcecaoTexto] = useState('');
-  const [urgentissimo, setUrgentissimo] = useState(false);
+  const [excecaoAberta, setExcecaoAberta] = useState(rascunho?.excecaoAberta ?? false);
+  const [excecaoTexto, setExcecaoTexto] = useState(rascunho?.excecaoTexto ?? '');
+  const [urgentissimo, setUrgentissimo] = useState(rascunho?.urgentissimo ?? false);
 
   const [anteriores, setAnteriores] = useState<AnotacaoAnteriorV2[]>([]);
   const [consultaAnteriorId, setConsultaAnteriorId] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [pendentes, setPendentes] = useState<string[]>([]);
-  const [incluirNomeSolicitante, setIncluirNomeSolicitante] = useState(false);
+  const [incluirNomeSolicitante, setIncluirNomeSolicitante] = useState(rascunho?.incluirNomeSolicitante ?? false);
   const [regras, setRegras] = useState<RegraEspecialV2[]>([]);
   const [regraModal, setRegraModal] = useState<string[] | null>(null);
 
-  const ultimaConsulta = useRef<string>('');
+  const ultimaConsulta = useRef<string>(rascunho?.localizacao || rascunho?.falhaLocalizacao ? rascunho.form.processo : '');
   /** Cada consulta ganha um número; respostas de consultas antigas são descartadas. */
   const consultaAtual = useRef(0);
   /** O Atendente escolheu a Vara: o Datajud não a substitui. */
-  const varaEscolhida = useRef(false);
+  const varaEscolhida = useRef(rascunho?.varaEscolhida ?? false);
   const upjsRef = useRef<Upj[]>([]);
   const topoRef = useRef<HTMLDivElement>(null);
+  /** Enviada com sucesso: o rascunho não volta a ser gravado. */
+  const enviada = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -133,6 +147,91 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
       setRegras(rs);
     })();
   }, []);
+
+  /** Datajud em segundo plano: só completa o que ainda está em aberto. */
+  const consultarDatajud = useCallback((numero: string, id: number) => {
+    setDatajudPendente(true);
+    void localizarProcesso(numero, 'completo').then((res) => {
+      if (id !== consultaAtual.current) return;
+      setDatajudPendente(false);
+      if (!res.ok) return;
+      const segunda = res.resultado;
+      setLocalizacao((primeira) => (primeira ? mesclarLocalizacao(primeira, segunda) : segunda));
+
+      const upjSegunda = upjIdDoResultado(segunda, upjsRef.current);
+      setForm((prev) => {
+        const novo = { ...prev };
+        const mesmaUpj = !prev.upj_id || prev.upj_id === upjSegunda;
+        if (segunda.vara !== null && segunda.escopo.situacao === 'dentro' && mesmaUpj && prev.vara === null) {
+          novo.vara = segunda.vara;
+          novo.vara_fonte = segunda.varaFonte;
+          novo.upj_id = prev.upj_id ?? upjSegunda;
+        }
+        if (!prev.plataforma && segunda.sistema.valor) novo.plataforma = segunda.sistema.valor;
+        return novo;
+      });
+      if (segunda.vara !== null && segunda.escopo.situacao === 'dentro' && !varaEscolhida.current) {
+        setAvisoDatajud(`O Datajud informou a ${segunda.vara}.ª Vara Cível.`);
+      }
+    });
+  }, []);
+
+  // Ao recuperar um rascunho: as anteriores são buscadas de novo (podem ter mudado) e a
+  // consulta ao Datajud que a recarga interrompeu recomeça.
+  useEffect(() => {
+    if (!rascunho || !(rascunho.localizacao || rascunho.falhaLocalizacao)) return;
+    let ativo = true;
+    const id = consultaAtual.current;
+    void listarAnterioresV2(rascunho.form.processo).then((ant) => {
+      if (ativo && id === consultaAtual.current) setAnteriores(ant);
+    });
+    if (rascunho.datajudPendente) consultarDatajud(rascunho.form.processo, id);
+    return () => {
+      ativo = false;
+    };
+  }, [rascunho, consultarDatajud]);
+
+  // Guarda o rascunho a cada mudança.
+  useEffect(() => {
+    if (!usuarioId || enviada.current) return;
+    if (!form.processo) {
+      limparRascunho();
+      return;
+    }
+    salvarRascunho(usuarioId, {
+      form,
+      localizacao,
+      falhaLocalizacao,
+      datajudPendente,
+      avisoDatajud,
+      excecaoAberta,
+      excecaoTexto,
+      urgentissimo,
+      incluirNomeSolicitante,
+      varaEscolhida: varaEscolhida.current,
+    });
+  }, [usuarioId, form, localizacao, falhaLocalizacao, datajudPendente, avisoDatajud, excecaoAberta, excecaoTexto, urgentissimo, incluirNomeSolicitante]);
+
+  /** Apaga tudo e volta ao formulário em branco. */
+  const recomecar = () => {
+    consultaAtual.current += 1;
+    ultimaConsulta.current = '';
+    varaEscolhida.current = false;
+    setForm(ESTADO_INICIAL);
+    setLocalizacao(null);
+    setFalhaLocalizacao(null);
+    setDatajudPendente(false);
+    setAvisoDatajud(null);
+    setExcecaoAberta(false);
+    setExcecaoTexto('');
+    setUrgentissimo(false);
+    setIncluirNomeSolicitante(false);
+    setAnteriores([]);
+    setPendentes([]);
+    setErroGeral(null);
+    setAvisoRascunho(false);
+    limparRascunho();
+  };
 
   const atualizar = useCallback(<K extends keyof NovaAnotacaoPayloadV2>(campo: K, valor: NovaAnotacaoPayloadV2[K]) => {
     setForm((prev) => ({ ...prev, [campo]: valor }));
@@ -159,7 +258,9 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const foraCompetencia = situacao === 'fora';
   const liberado = consultaConcluida && (!foraCompetencia || (souGestor && excecaoAberta));
 
-  const mostrarSolicitante = liberado;
+  // Se o Datajud disser "outro foro" depois de o preenchimento começar, o envio trava
+  // (com o aviso no topo), mas o que já foi escrito continua na tela.
+  const mostrarSolicitante = liberado || (consultaConcluida && form.tipo_solicitante !== '');
   const mostrarCategoria = mostrarSolicitante && form.tipo_solicitante !== '';
   const mostrarTipo = mostrarCategoria && form.categoria !== '';
   const mostrarRestante = mostrarTipo && form.tipo_prioridade !== '';
@@ -168,7 +269,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const upjAutomatica = Boolean(localizacao?.upj && upjDoForm && upjDoForm.codigo === localizacao.upj.codigo && !excecaoAberta);
   const plataforma = form.plataforma ?? null;
   const varaDasFontes = form.vara !== null && (form.vara_fonte === 'datajud' || form.vara_fonte === 'djen');
-  const opcoesVara = varasDaUpjV2(upjDoForm);
+  // Sem UPJ definida, a Vara pode ser escolhida direto (1.ª a 45.ª), e a UPJ vem com ela.
+  const opcoesVara = upjDoForm ? varasDaUpjV2(upjDoForm) : TODAS_AS_VARAS;
 
   const abrirRegra = useCallback(
     (upj: string | null, tipo: string, categoria: string) => {
@@ -177,9 +279,6 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
     },
     [regras]
   );
-
-  const upjIdDoResultado = (r: ResultadoLocalizacao, lista: Upj[]) =>
-    r.upj ? lista.find((u) => u.codigo === r.upj?.codigo)?.id ?? null : null;
 
   /** A: localiza (DJEN) e, se a Vara ficou em aberto, consulta o Datajud em segundo plano. */
   const consultar = useCallback(async (numeroDigitado: string) => {
@@ -241,33 +340,11 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         nome_orgao_djen: r.orgao?.original ?? null,
       }));
 
-      if (r.vara === null && r.escopo.situacao !== 'fora') {
-        setDatajudPendente(true);
-        void localizarProcesso(numero, 'completo').then((res) => {
-          if (id !== consultaAtual.current) return;
-          setDatajudPendente(false);
-          if (!res.ok) return;
-          const r2 = res.resultado;
-          setLocalizacao(r2);
-          setForm((prev) => {
-            const novo = { ...prev };
-            if (r2.vara !== null && prev.vara === null && !varaEscolhida.current) {
-              novo.vara = r2.vara;
-              novo.vara_fonte = r2.varaFonte;
-              novo.upj_id = prev.upj_id ?? upjIdDoResultado(r2, upjsRef.current);
-            }
-            if (!prev.plataforma && r2.sistema.valor) novo.plataforma = r2.sistema.valor;
-            return novo;
-          });
-          if (r2.vara !== null && !varaEscolhida.current) {
-            setAvisoDatajud(`Vara identificada pelo Datajud: ${r2.vara}.ª Vara Cível.`);
-          }
-        });
-      }
+      if (r.vara === null && r.escopo.situacao !== 'fora') consultarDatajud(numero, id);
     } finally {
       if (id === consultaAtual.current) setConsultando(false);
     }
-  }, []);
+  }, [consultarDatajud]);
 
   const processoExibicao = useMemo(() => formatarProcessoCnj(form.processo), [form.processo]);
 
@@ -319,6 +396,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
     if (excecaoAberta && !form.upj_id) faltando.push('UPJ de destino');
     if (!form.tipo_solicitante) faltando.push('Solicitante');
     if (form.tipo_solicitante === 'outros' && !form.descricao_solicitante.trim()) faltando.push('Descrição do(s) Solicitante');
+    if (!form.upj_id && !excecaoAberta) faltando.push('UPJ de destino');
+    if (form.vara === null) faltando.push('Vara');
     if (!form.categoria) faltando.push('Categoria da Anotação');
     if (!form.tipo_prioridade) faltando.push('Tipo da Prioridade ou Urgência');
     if (form.tipo_prioridade === 'outros' && !form.descricao_tipo_outros.trim()) faltando.push('Descrição do Tipo (Outros)');
@@ -350,19 +429,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         return;
       }
 
-      // Vara ainda em aberto e o Datajud não terminou (ou a consulta falhou): o servidor completa depois.
-      const completarDepois =
-        resposta.anotacao_id !== undefined && form.vara === null && (datajudPendente || falhaLocalizacao !== null);
-      if (completarDepois && resposta.anotacao_id !== undefined) completarLocalizacaoDepois(resposta.anotacao_id);
+      enviada.current = true;
+      limparRascunho();
 
       const destino =
         resposta.status === 'upj-pendente'
           ? 'remetida diretamente à UPJ (como Gestor, você dispensa a conferência)'
           : 'enviada para conferência do Gestor';
-      onCriada(
-        `Anotação n.º ${resposta.anotacao_id} registrada e ${destino}.` +
-          (completarDepois ? ' A Vara será completada sozinha quando o Datajud responder.' : '')
-      );
+      onCriada(`Anotação n.º ${resposta.anotacao_id} registrada e ${destino}.`);
     } finally {
       setSalvando(false);
     }
@@ -388,6 +462,22 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           Voltar
         </button>
       </div>
+
+      {avisoRascunho && (
+        <div className="pu2-caixa pu2-caixa-sucesso pu2-retorno" role="status">
+          <span>
+            <strong>Recuperamos o que você já tinha preenchido.</strong> Confira e continue de onde parou.
+          </span>
+          <span className="pu2-rascunho-acoes">
+            <button type="button" className="pu2-botao pu2-botao-link pu2-rascunho-limpar" onClick={recomecar}>
+              Começar do zero
+            </button>
+            <button type="button" onClick={() => setAvisoRascunho(false)} aria-label="Fechar aviso">
+              ×
+            </button>
+          </span>
+        </div>
+      )}
 
       {pendentes.length > 0 && (
         <div className="pu2-caixa pu2-caixa-erro" role="alert">
@@ -492,7 +582,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
                 <strong>{varaOrdinal(form.vara)}</strong> Vara Cível ·
               </span>
             ) : (
-              <span>{datajudPendente ? 'Vara: consultando o Datajud…' : 'Vara a confirmar'} ·</span>
+              <span>{datajudPendente ? 'Vara: consultando o Datajud…' : 'Vara: escolha abaixo'} ·</span>
             )}
             {upjDoForm ? (
               <span>
@@ -600,31 +690,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           <legend className="pu2-rotulo">
             Categoria da Anotação <Obrigatorio />
           </legend>
-          <div className="pu2-categorias">
-            {CATEGORIAS_ANOTACAO.map((cat) => {
-              const marcada = form.categoria === cat.codigo;
-              return (
-                <label key={cat.codigo} className={`pu2-categoria${marcada ? ' marcada' : ''}`} title={cat.dica}>
-                  <input
-                    type="radio"
-                    name="pu2-categoria"
-                    value={cat.codigo}
-                    checked={marcada}
-                    onChange={() => {
-                      atualizar('categoria', cat.codigo);
-                      if (form.tipo_prioridade) abrirRegra(form.upj_id, form.tipo_prioridade, cat.codigo);
-                    }}
-                  />
-                  <Icone className="radio" nome={marcada ? 'radio-on' : 'radio-off'} tamanho={20} />
-                  <Icone className="icone-cat" nome={ICONE_CATEGORIA[cat.codigo]} tamanho={22} />
-                  <span>{cat.label}</span>
-                  <span className="dica">
-                    <Icone nome="info" tamanho={13} rotulo={cat.dica} />
-                  </span>
-                </label>
-              );
-            })}
-          </div>
+          <SeletorCategoria
+            nome="pu2-categoria"
+            valor={form.categoria}
+            onChange={(codigo) => {
+              atualizar('categoria', codigo);
+              if (form.tipo_prioridade) abrirRegra(form.upj_id, form.tipo_prioridade, codigo);
+            }}
+          />
         </fieldset>
       )}
 
@@ -714,7 +787,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           {!upjAutomatica && (
             <div className="pu2-campo">
               <label htmlFor="pu2-upj" className="pu2-rotulo">
-                UPJ de destino {excecaoAberta && <Obrigatorio />}
+                UPJ de destino <Obrigatorio />
               </label>
               <select
                 id="pu2-upj"
@@ -734,16 +807,16 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
                 ))}
               </select>
               <p className="pu2-ajuda">
-                {excecaoAberta ? 'Escolha a UPJ que vai receber a anotação.' : 'Aparece porque a consulta não identificou a UPJ sozinha.'}
+                {excecaoAberta ? 'Escolha a UPJ que vai receber a anotação.' : 'A consulta não identificou a UPJ sozinha. Se preferir, escolha direto a Vara: a UPJ é preenchida com ela.'}
               </p>
             </div>
           )}
 
-          {/* A: Vara opcional, quando as fontes só informam a UPJ (decisão do Celso, opção b). */}
+          {/* 1.1.1: Vara obrigatória, escolhida aqui quando as fontes não a informam. */}
           {!varaDasFontes && opcoesVara.length > 0 && (
             <div className="pu2-campo">
               <label htmlFor="pu2-vara" className="pu2-rotulo">
-                Vara <span className="nota">(opcional)</span>
+                Vara <Obrigatorio />
               </label>
               <select
                 id="pu2-vara"
@@ -752,10 +825,17 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
                 onChange={(e) => {
                   const v = e.target.value ? Number(e.target.value) : null;
                   varaEscolhida.current = v !== null;
-                  setForm((prev) => ({ ...prev, vara: v, vara_fonte: v !== null ? 'atendente' : null }));
+                  const upjDaVara = v !== null ? upjs.find((u) => varasDaUpjV2(u).includes(v))?.id ?? null : null;
+                  setForm((prev) => ({
+                    ...prev,
+                    vara: v,
+                    vara_fonte: v !== null ? 'atendente' : null,
+                    upj_id: prev.upj_id ?? upjDaVara,
+                  }));
+                  if (!form.upj_id && upjDaVara) abrirRegra(upjDaVara, form.tipo_prioridade, form.categoria);
                 }}
               >
-                <option value="">Não sei</option>
+                <option value="">Selecione…</option>
                 {opcoesVara.map((v) => (
                   <option key={v} value={v}>
                     {v}.ª Vara Cível
@@ -764,8 +844,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
               </select>
               <p className="pu2-ajuda">
                 {datajudPendente
-                  ? 'O Datajud está sendo consultado: se ele informar a Vara, ela aparece aqui sozinha.'
-                  : 'Escolha se souber. Se ficar em branco, a UPJ vê "Vara a confirmar".'}
+                  ? 'Consulte no Eproc ou no SAJ. Se o Datajud informar a Vara antes, ela aparece aqui sozinha.'
+                  : 'Consulte no Eproc ou no SAJ. O que você já preencheu fica guardado enquanto isso.'}
               </p>
             </div>
           )}
@@ -848,7 +928,15 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
 
       <div className="pu2-acoes">
         <span className="pu2-acoes-nota">{notaEnvio}</span>
-        <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onVoltar}>
+        <button
+          type="button"
+          className="pu2-botao pu2-botao-secundario"
+          onClick={() => {
+            enviada.current = true;
+            limparRascunho();
+            onVoltar();
+          }}
+        >
           Cancelar
         </button>
         <button type="submit" className="pu2-botao pu2-botao-primario" disabled={salvando}>

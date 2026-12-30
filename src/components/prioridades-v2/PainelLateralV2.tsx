@@ -79,8 +79,8 @@ function secoesDoPerfil(
       {
         divisor: 'Em andamento',
         itens: gestao
-          ? [lista('ag-conferencia', 'Ag. Conferência', 'ag-conferencia', { alerta: true }), lista('devolvidas', 'Devolvidas', 'devolvidas')]
-          : [lista('ag-conferencia', 'Ag. Conferência', 'ag-conferencia'), lista('devolvidas', 'Devolvidas', 'devolvidas', { alerta: true })],
+          ? [lista('ag-conferencia', 'Ag. Conferência', 'ag-conferencia', { alerta: true }), lista('devolvidas', 'Devolvidas', 'devolvidas'), lista('retidas', 'Retidas', 'retidas')]
+          : [lista('ag-conferencia', 'Ag. Conferência', 'ag-conferencia'), lista('devolvidas', 'Devolvidas', 'devolvidas', { alerta: true }), lista('retidas', 'Retidas', 'retidas')],
       },
       { divisor: 'Arquivadas', itens: [lista('aprovadas', 'Aprovadas', 'aprovadas'), lista('reprovadas', 'Reprovadas', 'reprovadas')] },
     ],

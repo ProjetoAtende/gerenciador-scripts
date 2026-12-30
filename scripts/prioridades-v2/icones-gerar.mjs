@@ -39,6 +39,11 @@ for (const [nome, ref] of Object.entries(MAPA)) {
   out[nome] = { viewBox: `${l} ${t} ${w} ${h}`, body: ic.body };
   { const info = JSON.parse(fs.readFileSync(path.join(iconifyDir, 'node_modules/@iconify-json', prefixo, 'info.json'), 'utf8')); creditos.set(info.name ?? prefixo, `${info.author?.name ?? ''} — ${info.license?.title ?? ''}`); }
 }
+// Desenhos próprios (v3, 29/12/2026): categorias "E-mail" e "Físicos".
+out['cat-email'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" d="M3 4h18a2 2 0 0 1 2 1.7L12 13 1 5.7A2 2 0 0 1 3 4"/><path fill="currentColor" d="m1 8.2 10.45 6.9a1 1 0 0 0 1.1 0L23 8.2V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z"/>' };
+out['cat-fisicos'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" d="M2 3h20a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1"/><path fill="currentColor" fill-rule="evenodd" d="M2.5 9.5h19V19a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM9 12a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2z"/>' };
+// Lista "Retidas" (v3, 30/12/2026).
+out['retidas'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21M8 7h2.8v10H8zm5.2 0H16v10h-2.8z"/>' };
 const ts = `/* Arquivo GERADO por scripts de apoio (não editar à mão).
  * Ícones da v2 de Prioridades e Urgências, embutidos (sem chamadas externas).
  * Origem: conjuntos do Iconify indicados no guia de ícones das maquetes, e alguns desenhos do próprio Penpot.

@@ -13,6 +13,7 @@ export type PrioridadeStatus =
   | 'gestor-conferencia'
   | 'gestor-aprovada'
   | 'gestor-devolvida'
+  | 'gestor-retida'
   | 'gestor-rejeitada'
   | 'upj-pendente'
   | 'upj-reiterada'
@@ -50,6 +51,8 @@ export type CategoriaAnotacao =
   | 'expedicao'
   | 'movimentacao'
   | 'publicacao'
+  | 'email'
+  | 'fisicos'
   | 'audiencias';
 
 export type TipoPrioridade =
@@ -57,6 +60,7 @@ export type TipoPrioridade =
   | 'prazo-excedido'
   | 'fora-localizador'
   | 'erro-material'
+  | 'tutela-urgencia'
   | 'medico-saude'
   | 'prioridade-doenca'
   | 'prioridade-pcd'
@@ -217,6 +221,17 @@ export interface AnotacaoPrioridade {
   descricao_solicitante: string | null;
   nome_solicitante: string | null;
   categoria: CategoriaAnotacao | null;
+  /** v3 (1.1.3): última mudança de categoria feita pela UPJ. */
+  categoria_anterior?: CategoriaAnotacao | null;
+  categoria_alterada_em?: string | null;
+  /** v3 (1.1.4): retenção na conferência. */
+  retida_em?: string | null;
+  retida_ate?: string | null;
+  retida_dias?: number | null;
+  retida_por_nome?: string | null;
+  retida_aguarda?: number[] | null;
+  retencao_desfecho?: 'enviada' | 'reprovada' | 'conferencia' | 'encerrada' | null;
+  retencao_resultado?: string | null;
   tipo_prioridade: TipoPrioridade;
   descricao_tipo_outros: string | null;
   evento_folha: string;
@@ -319,6 +334,7 @@ export const STATUS_LABEL: Record<PrioridadeStatus, string> = {
   'gestor-conferencia': 'Ag. Conferência',
   'gestor-aprovada': 'Aprovada',
   'gestor-devolvida': 'Devolvida',
+  'gestor-retida': 'Retida',
   'gestor-rejeitada': 'Reprovada',
   'upj-pendente': 'Nova',
   'upj-reiterada': 'Reiterada',
@@ -336,6 +352,7 @@ export const STATUS_CLASSE: Record<PrioridadeStatus, string> = {
   'gestor-conferencia': 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
   'gestor-aprovada': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
   'gestor-devolvida': 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+  'gestor-retida': 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200',
   'gestor-rejeitada': 'bg-stone-200 text-stone-700 dark:bg-stone-700/60 dark:text-stone-200',
   'upj-pendente': 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
   'upj-reiterada': 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200',

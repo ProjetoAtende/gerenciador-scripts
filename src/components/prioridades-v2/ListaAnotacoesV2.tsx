@@ -14,6 +14,7 @@ import { prazoRestante } from '../prioridades/prioridadesUtils';
 import { EtiquetaReiterada, EtiquetaStatus, EtiquetaUrgentissima } from './EtiquetasV2';
 import { Icone } from './Icone';
 import type { NomeIcone } from './icones';
+import { citarAnotacoes } from './RetencaoCategoria';
 import { ICONE_CATEGORIA, SIGLA_CATEGORIA, faixaVaras, upjCurta, varaOrdinal } from './prioridadesV2Rotulos';
 
 const CartaoAnotacao: React.FC<{
@@ -65,6 +66,14 @@ const CartaoAnotacao: React.FC<{
               <span className="sep">|</span>
               <span>
                 <strong>{varaOrdinal(a.vara)}</strong> Vara Cível
+              </span>
+            </>
+          )}
+          {a.status === 'gestor-retida' && a.retida_ate && (
+            <>
+              <span className="sep">|</span>
+              <span>
+                <strong>Retida até {new Date(a.retida_ate).toLocaleDateString('pt-BR')}</strong>, aguardando {citarAnotacoes(a.retida_aguarda ?? [])}
               </span>
             </>
           )}

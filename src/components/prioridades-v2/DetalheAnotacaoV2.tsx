@@ -5,6 +5,7 @@
  *  - Gestor/Conferente: Aprovar / Devolver / Rejeitar (modo 'conferencia')
  *  - Atendente: responder à devolução               (modo 'resposta')
  *  - Gestor: corrigir anotação retornada pela UPJ   (modo 'correcao')
+ *  - Retida (v3): só leitura, com o prazo; Gestor/Conferente pode encerrar a espera
  *  - demais casos: só leitura                       (modo 'consulta')
  *
  * As chamadas ao servidor e as validações são as mesmas da v1.
@@ -27,11 +28,12 @@ import {
   conferirAnotacaoV2,
   consultarAnotacaoV2,
   ehTextoDeAceite,
+  excluirNovaV2,
   listarAnterioresV2,
   type AnotacaoAnteriorV2,
 } from '../../services/prioridadesV2Service';
 import { formatarProcessoCnj } from '../../services/prioridadesDjenService';
-import { CATEGORIAS_ANOTACAO, rotuloCategoria } from '../prioridades/prioridadesCategorias';
+import { rotuloCategoria } from '../prioridades/prioridadesCategorias';
 import { ehUrgentissima } from '../prioridades/prioridadesListas';
 import { formatarDataHora, formatarTerminoPrazo, prazoRestante } from '../prioridades/prioridadesUtils';
 import { EtiquetaReiterada, EtiquetaStatus, EtiquetaUrgentissima } from './EtiquetasV2';
@@ -40,6 +42,8 @@ import type { NomeIcone } from './icones';
 import { ICONE_CATEGORIA, ehPerfilUpj, faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
 import { LogoPlataforma } from './LogoPlataforma';
 import { AnterioresV2 } from './AnterioresV2';
+import { SeletorCategoria } from './SeletorCategoria';
+import { CaixaRetida, EncerrarRetencao, MudarCategoria, ReterAnotacao, textoDiasUteis, useOpcoesRetencao } from './RetencaoCategoria';
 
 export type ModoDetalhe = 'conferencia' | 'analise' | 'resposta' | 'correcao' | 'consulta';
 
@@ -52,6 +56,12 @@ interface Props {
   rotuloSolicitante: (codigo: string) => string;
   onConcluir: (mensagem: string) => void | Promise<void>;
   onVoltar: () => void;
+  /** Nota no topo (ex.: por que a pessoa não pode conferir esta anotação). */
+  nota?: string | null;
+  /** 1.1.7: oferece "Excluir anotação" (Gestor, com a anotação ainda Nova). */
+  podeExcluir?: boolean;
+  /** 1.1.4: oferece "Encerrar a retenção" (quem pode conferir esta anotação). */
+  podeEncerrarRetencao?: boolean;
   /** Histórico já carregado (consulta pela função da v2); sem ele, a tela busca. */
   historico?: HistoricoAnotacao[];
 }
@@ -159,7 +169,12 @@ const CaixaPrazo: React.FC<{ iso: string | null; titulo: string; justificativa: 
 
 /* ── Painéis de ação ───────────────────────────────────────────────── */
 
-const PainelUpj: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onConcluir']; onVoltar: () => void }> = ({ a, onConcluir, onVoltar }) => {
+const PainelUpj: React.FC<{ a: AnotacaoPrioridade; upj: Upj | null; onConcluir: Props['onConcluir']; onVoltar: () => void }> = ({
+  a,
+  upj,
+  onConcluir,
+  onVoltar,
+}) => {
   type D = 'resolver' | 'devolver' | 'rejeitar';
   const [decisao, setDecisao] = useState<D>('resolver');
   const [texto, setTexto] = useState(a.observacao_adicional_upj ?? '');
@@ -167,6 +182,7 @@ const PainelUpj: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onConcluir
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  const [mudandoCategoria, setMudandoCategoria] = useState(false);
   const exigeJustificativa = decisao !== 'resolver';
 
   const enviar = async () => {
@@ -202,46 +218,51 @@ const PainelUpj: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onConcluir
 
   return (
     <section className="pu2-secao">
-      <Opcoes<D>
-        legenda="Decisão da UPJ"
-        valor={decisao}
-        onChange={(v) => {
-          setDecisao(v);
-          setErro(null);
-        }}
-        opcoes={[
-          { valor: 'resolver', rotulo: 'Resolver', icone: 'resolvidas' },
-          { valor: 'devolver', rotulo: 'Retornar', icone: 'retornadas' },
-          { valor: 'rejeitar', rotulo: 'Rejeitar', icone: 'rejeitadas' },
-        ]}
-      />
-      <div className="pu2-campo">
-        <label htmlFor="pu2-upj-texto" className="pu2-rotulo">
-          {exigeJustificativa ? 'Justificativa' : 'Observação'}
-          {exigeJustificativa && <span className="obrigatorio"> *</span>}
-          <span className="nota">(Informação a ser repassada ao Solicitante)</span>
-        </label>
-        <textarea id="pu2-upj-texto" className="pu2-area" rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} />
-      </div>
-      {decisao === 'devolver' && (
-        <label className="pu2-marcacao">
-          <input type="checkbox" checked={rejeicaoAutomatica} onChange={(e) => setRejeicaoAutomatica(e.target.checked)} />
-          Rejeitar automaticamente se não for corrigida em 24 h
-        </label>
+      <MudarCategoria a={a} upj={upj} aberto={mudandoCategoria} setAberto={setMudandoCategoria} onConcluir={onConcluir} />
+      {!mudandoCategoria && (
+        <>
+          <Opcoes<D>
+            legenda="Decisão da UPJ"
+            valor={decisao}
+            onChange={(v) => {
+              setDecisao(v);
+              setErro(null);
+            }}
+            opcoes={[
+              { valor: 'resolver', rotulo: 'Resolver', icone: 'resolvidas' },
+              { valor: 'devolver', rotulo: 'Retornar', icone: 'retornadas' },
+              { valor: 'rejeitar', rotulo: 'Rejeitar', icone: 'rejeitadas' },
+            ]}
+          />
+          <div className="pu2-campo">
+            <label htmlFor="pu2-upj-texto" className="pu2-rotulo">
+              {exigeJustificativa ? 'Justificativa' : 'Observação'}
+              {exigeJustificativa && <span className="obrigatorio"> *</span>}
+              <span className="nota">(Informação a ser repassada ao Solicitante)</span>
+            </label>
+            <textarea id="pu2-upj-texto" className="pu2-area" rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          </div>
+          {decisao === 'devolver' && (
+            <label className="pu2-marcacao">
+              <input type="checkbox" checked={rejeicaoAutomatica} onChange={(e) => setRejeicaoAutomatica(e.target.checked)} />
+              Rejeitar automaticamente se não for corrigida em 24 h
+            </label>
+          )}
+          {erro && (
+            <div className="pu2-caixa pu2-caixa-erro" role="alert">
+              {erro}
+            </div>
+          )}
+          <div className="pu2-acoes">
+            <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onVoltar}>
+              Cancelar
+            </button>
+            <button type="button" className="pu2-botao pu2-botao-primario" onClick={() => void enviar()} disabled={enviando}>
+              {enviando ? 'Registrando…' : 'Confirmar'}
+            </button>
+          </div>
+        </>
       )}
-      {erro && (
-        <div className="pu2-caixa pu2-caixa-erro" role="alert">
-          {erro}
-        </div>
-      )}
-      <div className="pu2-acoes">
-        <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onVoltar}>
-          Cancelar
-        </button>
-        <button type="button" className="pu2-botao pu2-botao-primario" onClick={() => void enviar()} disabled={enviando}>
-          {enviando ? 'Registrando…' : 'Confirmar'}
-        </button>
-      </div>
     </section>
   );
 };
@@ -281,6 +302,8 @@ const PainelConferencia: React.FC<{
   const [tiposPrioridade, setTiposPrioridade] = useState<CatalogoItem[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [retendo, setRetendo] = useState(false);
+  const opcoesRetencao = useOpcoesRetencao(a.id);
 
   useEffect(() => {
     let ativo = true;
@@ -299,10 +322,17 @@ const PainelConferencia: React.FC<{
   // Vara fora da UPJ escolhida (ex.: o Gestor trocou a UPJ) não é oferecida.
   const varaValida = !vara || varasPossiveis.length === 0 || varasPossiveis.includes(Number(vara));
 
-  const enviar = async () => {
+  /** `reter` vem do botão próprio, fora das três decisões. */
+  const enviar = async (reterDias?: number) => {
+    const acao = reterDias ? 'reter' : decisao;
     setErro(null);
-    if (decisao === 'aprovar' && !upjDestino) {
-      setErro('Escolha a UPJ de destino antes de aprovar: sem ela, nenhum cartório vê a anotação.');
+    if ((acao === 'aprovar' || acao === 'reter') && !upjDestino) {
+      setErro('Escolha a UPJ de destino antes de continuar: sem ela, nenhum cartório vê a anotação.');
+      return;
+    }
+    const seguePelaVara = acao === 'aprovar' || acao === 'reter' || (acao === 'devolver' && correcaoAutomatica);
+    if (seguePelaVara && !(varaValida && vara)) {
+      setErro('Escolha a Vara: ela é obrigatória para a anotação seguir para a UPJ.');
       return;
     }
     if (!categoria) {
@@ -321,11 +351,11 @@ const PainelConferencia: React.FC<{
       setErro('Evento(s) ou Folha(s) e Descrição Detalhada não podem ficar em branco.');
       return;
     }
-    if (decisao !== 'aprovar' && !justificativa.trim()) {
+    if ((acao === 'devolver' || acao === 'rejeitar') && !justificativa.trim()) {
       setErro('Escreva a justificativa.');
       return;
     }
-    if (decisao === 'devolver' && correcaoAutomatica && !textoCorrecao.trim()) {
+    if (acao === 'devolver' && correcaoAutomatica && !textoCorrecao.trim()) {
       setErro('Escreva o texto da correção automática.');
       return;
     }
@@ -333,7 +363,7 @@ const PainelConferencia: React.FC<{
     try {
       const r = await conferirAnotacaoV2({
         anotacaoId: a.id,
-        decisao,
+        decisao: acao,
         justificativa,
         urgentissimo,
         correcaoAutomatica,
@@ -353,6 +383,7 @@ const PainelConferencia: React.FC<{
           observacao_adicional_atende: obsAtende,
           observacao_adicional_gestor: obsGestor || undefined,
           upj_id: upjDestino || undefined,
+          retencao_dias: reterDias ? String(reterDias) : undefined,
         },
       });
       if (!r.sucesso) {
@@ -360,9 +391,11 @@ const PainelConferencia: React.FC<{
         return;
       }
       await onConcluir(
-        decisao === 'aprovar'
+        acao === 'reter'
+          ? `Anotação n.º ${a.id} retida por ${textoDiasUteis(reterDias)}.`
+          : acao === 'aprovar'
           ? `Anotação n.º ${a.id} aprovada e enviada à UPJ.`
-          : decisao === 'devolver'
+          : acao === 'devolver'
             ? `Anotação n.º ${a.id} devolvida ao Atendente, com prazo de 24 h.`
             : `Anotação n.º ${a.id} reprovada e arquivada.`
       );
@@ -382,19 +415,7 @@ const PainelConferencia: React.FC<{
           <legend className="pu2-rotulo">
             Categoria da Anotação <span className="obrigatorio">*</span>
           </legend>
-          <div className="pu2-categorias">
-            {CATEGORIAS_ANOTACAO.map((c) => {
-              const marcada = categoria === c.codigo;
-              return (
-                <label key={c.codigo} className={`pu2-categoria${marcada ? ' marcada' : ''}`} title={c.dica}>
-                  <input type="radio" name="pu2-conf-cat" checked={marcada} onChange={() => setCategoria(c.codigo)} />
-                  <Icone className="radio" nome={marcada ? 'radio-on' : 'radio-off'} tamanho={20} />
-                  <Icone className="icone-cat" nome={ICONE_CATEGORIA[c.codigo]} tamanho={22} />
-                  <span>{c.label}</span>
-                </label>
-              );
-            })}
-          </div>
+          <SeletorCategoria nome="pu2-conf-cat" valor={categoria} onChange={setCategoria} />
         </fieldset>
 
         <div className="pu2-conf-grade">
@@ -466,10 +487,10 @@ const PainelConferencia: React.FC<{
           </div>
           <div className="pu2-campo">
             <label htmlFor="pu2-conf-vara" className="pu2-rotulo">
-              Vara
+              Vara <span className="obrigatorio">*</span>
             </label>
             <select id="pu2-conf-vara" className="pu2-selecao" value={varaValida ? vara : ''} onChange={(e) => setVara(e.target.value)}>
-              <option value="">A confirmar</option>
+              <option value="">Selecione…</option>
               {(varasPossiveis.length > 0 ? varasPossiveis : Array.from({ length: 45 }, (_, i) => i + 1)).map((v) => (
                 <option key={v} value={String(v)}>
                   {v}.ª Vara Cível
@@ -530,76 +551,91 @@ const PainelConferencia: React.FC<{
         </div>
       </div>
 
-      <Opcoes<D>
-        legenda="Decisão do Gestor"
-        valor={decisao}
-        onChange={(v) => {
-          setDecisao(v);
+      <ReterAnotacao
+        opcoes={opcoesRetencao}
+        aberto={retendo}
+        setAberto={(v) => {
+          setRetendo(v);
           setErro(null);
         }}
-        opcoes={[
-          { valor: 'aprovar', rotulo: 'Aprovar', icone: 'aprovadas' },
-          { valor: 'devolver', rotulo: 'Devolver', icone: 'devolvidas' },
-          { valor: 'rejeitar', rotulo: 'Reprovar', icone: 'reprovadas' },
-        ]}
+        enviando={enviando}
+        erro={erro}
+        onReter={(dias) => void enviar(dias)}
       />
+      {!retendo && (
+        <>
+          <Opcoes<D>
+            legenda="Decisão do Gestor"
+            valor={decisao}
+            onChange={(v) => {
+              setDecisao(v);
+              setErro(null);
+            }}
+            opcoes={[
+              { valor: 'aprovar', rotulo: 'Aprovar', icone: 'aprovadas' },
+              { valor: 'devolver', rotulo: 'Devolver', icone: 'devolvidas' },
+              { valor: 'rejeitar', rotulo: 'Reprovar', icone: 'reprovadas' },
+            ]}
+          />
 
-      {decisao === 'aprovar' && (
-        <label className="pu2-marcacao pu2-marcacao-urgente">
-          <input type="checkbox" checked={urgentissimo} onChange={(e) => setUrgentissimo(e.target.checked)} />
-          <Icone nome="urgentissimas" tamanho={18} />
-          Marcar como Urgentíssima (aparece em destaque para a UPJ)
-        </label>
-      )}
-
-      {decisao !== 'aprovar' && (
-        <div className="pu2-campo">
-          <label htmlFor="pu2-conf-just" className="pu2-rotulo">
-            Justificativa <span className="obrigatorio">*</span>
-            <span className="nota">({decisao === 'devolver' ? 'o Atendente verá este texto' : 'registrada na anotação'})</span>
-          </label>
-          <textarea id="pu2-conf-just" className="pu2-area" rows={3} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
-        </div>
-      )}
-
-      {decisao === 'devolver' && (
-        <div className="pu2-campo">
-          <label className="pu2-marcacao">
-            <input type="checkbox" checked={correcaoAutomatica} onChange={(e) => setCorrecaoAutomatica(e.target.checked)} />
-            Incluir correção automática
-          </label>
-          {correcaoAutomatica && (
-            <>
-              <textarea
-                className="pu2-area"
-                rows={3}
-                aria-label="Texto da correção automática"
-                value={textoCorrecao}
-                onChange={(e) => setTextoCorrecao(e.target.value)}
-                placeholder="Texto que substituirá a Descrição Detalhada"
-              />
-              <p className="pu2-ajuda">
-                Se o Atendente não responder em 24 h, este texto substitui a descrição e a anotação segue para a UPJ, em vez de ser
-                reprovada. O Atendente não vê a correção antes disso.
-              </p>
-            </>
+          {decisao === 'aprovar' && (
+            <label className="pu2-marcacao pu2-marcacao-urgente">
+              <input type="checkbox" checked={urgentissimo} onChange={(e) => setUrgentissimo(e.target.checked)} />
+              <Icone nome="urgentissimas" tamanho={18} />
+              Marcar como Urgentíssima (aparece em destaque para a UPJ)
+            </label>
           )}
-        </div>
-      )}
 
-      {erro && (
-        <div className="pu2-caixa pu2-caixa-erro" role="alert">
-          {erro}
-        </div>
+          {decisao !== 'aprovar' && (
+            <div className="pu2-campo">
+              <label htmlFor="pu2-conf-just" className="pu2-rotulo">
+                Justificativa <span className="obrigatorio">*</span>
+                <span className="nota">({decisao === 'devolver' ? 'o Atendente verá este texto' : 'registrada na anotação'})</span>
+              </label>
+              <textarea id="pu2-conf-just" className="pu2-area" rows={3} value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />
+            </div>
+          )}
+
+          {decisao === 'devolver' && (
+            <div className="pu2-campo">
+              <label className="pu2-marcacao">
+                <input type="checkbox" checked={correcaoAutomatica} onChange={(e) => setCorrecaoAutomatica(e.target.checked)} />
+                Incluir correção automática
+              </label>
+              {correcaoAutomatica && (
+                <>
+                  <textarea
+                    className="pu2-area"
+                    rows={3}
+                    aria-label="Texto da correção automática"
+                    value={textoCorrecao}
+                    onChange={(e) => setTextoCorrecao(e.target.value)}
+                    placeholder="Texto que substituirá a Descrição Detalhada"
+                  />
+                  <p className="pu2-ajuda">
+                    Se o Atendente não responder em 24 h, este texto substitui a descrição e a anotação segue para a UPJ, em vez de ser
+                    reprovada. O Atendente não vê a correção antes disso.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+
+          {erro && (
+            <div className="pu2-caixa pu2-caixa-erro" role="alert">
+              {erro}
+            </div>
+          )}
+          <div className="pu2-acoes">
+            <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onVoltar}>
+              Cancelar
+            </button>
+            <button type="button" className="pu2-botao pu2-botao-primario" onClick={() => void enviar()} disabled={enviando}>
+              {enviando ? 'Registrando…' : decisao === 'aprovar' ? 'Enviar à UPJ' : decisao === 'devolver' ? 'Devolver' : 'Reprovar'}
+            </button>
+          </div>
+        </>
       )}
-      <div className="pu2-acoes">
-        <button type="button" className="pu2-botao pu2-botao-secundario" onClick={onVoltar}>
-          Cancelar
-        </button>
-        <button type="button" className="pu2-botao pu2-botao-primario" onClick={() => void enviar()} disabled={enviando}>
-          {enviando ? 'Registrando…' : decisao === 'aprovar' ? 'Enviar à UPJ' : decisao === 'devolver' ? 'Devolver' : 'Reprovar'}
-        </button>
-      </div>
     </section>
   );
 };
@@ -775,6 +811,55 @@ const PainelCorrecao: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onCon
   );
 };
 
+/** 1.1.7: exclusão pelo Gestor, enquanto a UPJ não abriu a anotação. */
+const PainelExclusao: React.FC<{ a: AnotacaoPrioridade; onConcluir: Props['onConcluir'] }> = ({ a, onConcluir }) => {
+  const [dialogo, setDialogo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const excluir = async () => {
+    setErro(null);
+    setEnviando(true);
+    try {
+      const r = await excluirNovaV2(a.id);
+      if (!r.sucesso) {
+        setErro(r.erro ?? 'Não foi possível excluir a anotação.');
+        setDialogo(false);
+        return;
+      }
+      await onConcluir(`Anotação n.º ${a.id} excluída. Ela ficou registrada como Reprovada e não aparece mais para a UPJ.`);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <section className="pu2-secao">
+      {erro && (
+        <div className="pu2-caixa pu2-caixa-erro" role="alert">
+          {erro}
+        </div>
+      )}
+      <div className="pu2-acoes">
+        <span className="pu2-acoes-nota">A UPJ ainda não abriu esta anotação. Se o assunto já foi resolvido, você pode excluí-la.</span>
+        <button type="button" className="pu2-botao pu2-botao-secundario" onClick={() => setDialogo(true)}>
+          Excluir anotação
+        </button>
+      </div>
+      {dialogo && (
+        <Dialogo
+          titulo={`Excluir a anotação n.º ${a.id}?`}
+          texto="Ela deixa de aparecer para a UPJ e fica registrada como Reprovada, com a justificativa de exclusão pelo Gestor. Isso não pode ser desfeito."
+          confirmar="Excluir"
+          ocupado={enviando}
+          onConfirmar={() => void excluir()}
+          onCancelar={() => setDialogo(false)}
+        />
+      )}
+    </section>
+  );
+};
+
 const Historico: React.FC<{ id: number; carregado?: HistoricoAnotacao[] }> = ({ id, carregado }) => {
   const [itens, setItens] = useState<HistoricoAnotacao[] | null>(carregado ?? null);
   useEffect(() => {
@@ -822,6 +907,9 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
   onConcluir,
   onVoltar,
   historico,
+  nota,
+  podeExcluir,
+  podeEncerrarRetencao,
 }) => {
   const [copiado, setCopiado] = useState(false);
   const [anteriores, setAnteriores] = useState<AnotacaoAnteriorV2[]>([]);
@@ -855,6 +943,8 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
 
   // Textos de aceite gravados pela v1 não são motivo de nada: não aparecem aqui.
   const reprovacaoGestor = ehTextoDeAceite(a.justificativa_rejeicao_gestor) ? null : a.justificativa_rejeicao_gestor;
+  // O texto da retenção já aparece no bloco "Retenção".
+  const reprovadaPelaRetencao = Boolean(reprovacaoGestor) && reprovacaoGestor === a.retencao_resultado;
   const rejeicaoUpj = ehTextoDeAceite(a.justificativa_rejeicao_upj) ? null : a.justificativa_rejeicao_upj;
 
   const solicitante = [
@@ -882,6 +972,12 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
         </button>
       </div>
 
+      {nota && (
+        <div className="pu2-caixa pu2-caixa-aviso" role="note">
+          {nota}
+        </div>
+      )}
+
       {modo === 'resposta' && (
         <CaixaPrazo
           iso={a.prazo_resposta_em}
@@ -892,6 +988,8 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
       {modo === 'correcao' && (
         <CaixaPrazo iso={a.prazo_resposta_em} titulo="Anotação retornada pela UPJ" justificativa={a.justificativa_devolucao_upj} />
       )}
+
+      {a.status === 'gestor-retida' && !visaoUpj && <CaixaRetida a={a} />}
 
       {modo === 'conferencia' && <AnterioresV2 anteriores={anteriores} onVer={setConsultaId} outras />}
 
@@ -925,7 +1023,11 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
           <Dado rotulo="Data da Anotação">{formatarDataHora(a.data_anotacao)}</Dado>
           {/* Desde a etapa 2 o banco grava o nome (item H); o vínculo cobre registros antigos. */}
           <Dado rotulo="Conferido por">
-            {a.conferido_por_nome ??
+            {(!visaoUpj && a.retencao_desfecho === 'enviada' ? 'Envio automático' : null) ??
+              (a.retencao_desfecho === 'reprovada' ? 'Reprovação automática' : null) ??
+              (a.status === 'gestor-retida' ? '—' : null) ??
+              (a.status === 'gestor-conferencia' && a.retencao_desfecho ? 'Aguardando' : null) ??
+              a.conferido_por_nome ??
               (a.conferido_por_id && a.conferido_por_id === a.conferente_vinculado_id ? a.conferente_vinculado_nome : null) ??
               (a.status === 'gestor-conferencia' ? 'Aguardando' : '—')}
           </Dado>
@@ -941,6 +1043,11 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
               <span className="pu2-com-icone">
                 <Icone nome={ICONE_CATEGORIA[cat]} tamanho={22} />
                 {rotuloCategoria(cat)}
+                {a.categoria_anterior && a.categoria_alterada_em && (
+                  <span className="pu2-categoria-era">
+                    (era {rotuloCategoria(a.categoria_anterior)}; alterada pela UPJ em {new Date(a.categoria_alterada_em).toLocaleDateString('pt-BR')})
+                  </span>
+                )}
               </span>
             ) : (
               '—'
@@ -991,7 +1098,7 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
         </Bloco>
       )}
 
-      {(a.resposta_atendente || a.justificativa_devolucao_gestor || reprovacaoGestor || a.justificativa_devolucao_upj || rejeicaoUpj || a.observacao_adicional_upj) &&
+      {(a.resposta_atendente || a.justificativa_devolucao_gestor || (reprovacaoGestor && !reprovadaPelaRetencao) || a.justificativa_devolucao_upj || rejeicaoUpj || a.observacao_adicional_upj) &&
         modo !== 'resposta' &&
         modo !== 'correcao' && (
           <Bloco titulo="Respostas e justificativas">
@@ -1005,7 +1112,7 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
                 <span className="pu2-texto-longo">{a.resposta_atendente}</span>
               </Dado>
             )}
-            {reprovacaoGestor && !visaoUpj && (
+            {reprovacaoGestor && !visaoUpj && !reprovadaPelaRetencao && (
               <Dado rotulo="Motivo da reprovação" largo>
                 <span className="pu2-texto-longo">{reprovacaoGestor}</span>
               </Dado>
@@ -1029,10 +1136,27 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
           </Bloco>
         )}
 
-      {modo === 'analise' && <PainelUpj a={a} onConcluir={onConcluir} onVoltar={onVoltar} />}
+      {!visaoUpj && a.retida_em && a.retida_por_nome && (
+        <Bloco titulo="Retenção">
+          <Dado rotulo="Retida por" largo>
+            {a.retida_por_nome}, em {formatarDataHora(a.retida_em)}, por {textoDiasUteis(a.retida_dias)}
+          </Dado>
+          {a.retencao_resultado && (
+            <Dado rotulo="Resultado" largo>
+              <span className="pu2-texto-longo">{a.retencao_resultado}</span>
+            </Dado>
+          )}
+        </Bloco>
+      )}
+
+      {modo === 'analise' && <PainelUpj a={a} upj={upj} onConcluir={onConcluir} onVoltar={onVoltar} />}
       {modo === 'conferencia' && <PainelConferencia a={a} upjs={upjs} onConcluir={onConcluir} onVoltar={onVoltar} />}
       {modo === 'resposta' && <PainelResposta a={a} onConcluir={onConcluir} onVoltar={onVoltar} />}
       {modo === 'correcao' && <PainelCorrecao a={a} onConcluir={onConcluir} onVoltar={onVoltar} />}
+
+      {modo === 'consulta' && podeEncerrarRetencao && a.status === 'gestor-retida' && <EncerrarRetencao a={a} onConcluir={onConcluir} />}
+
+      {modo === 'consulta' && podeExcluir && a.status === 'upj-pendente' && <PainelExclusao a={a} onConcluir={onConcluir} />}
 
       {/* O histórico registra textos internos (devoluções do Gestor, correções): fica só com o TJSP Atende. */}
       {!visaoUpj && <Historico id={a.id} carregado={historico} />}

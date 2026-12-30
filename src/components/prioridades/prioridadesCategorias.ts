@@ -7,26 +7,29 @@ export type CategoriaAnotacao =
   | 'expedicao'
   | 'movimentacao'
   | 'publicacao'
+  | 'email'
+  | 'fisicos'
   | 'audiencias';
 
 export interface CategoriaAnotacaoDef {
   codigo: CategoriaAnotacao;
   label: string;
+  /** Nome abreviado, para os quadros em que o nome inteiro não cabe. */
+  labelCurto?: string;
   dica: string;
 }
 
+/** Na ordem dos quadros (definida pelo Celso em 29/12/2026): cinco por linha. */
 export const CATEGORIAS_ANOTACAO: CategoriaAnotacaoDef[] = [
   { codigo: 'mle', label: 'MLE', dica: 'Levantamentos e transferências de valores' },
   { codigo: 'sisbajud', label: 'Sisbajud', dica: 'Bloqueios e desbloqueios de valores' },
-  {
-    codigo: 'pesquisas',
-    label: 'Pesquisas',
-    dica: 'Infojud, Renajud, Serasajud, Petrus, Arisp/ONR etc.',
-  },
-  { codigo: 'cadastro', label: 'Cadastro', dica: 'Inclusão de partes, exclusão de advogados etc.' },
+  { codigo: 'pesquisas', label: 'Pesquisas', dica: 'Infojud, Renajud, Serasajud, Petrus, Arisp/ONR etc.' },
   { codigo: 'expedicao', label: 'Expedição', dica: 'Cartas, mandados, ofícios etc.' },
-  { codigo: 'movimentacao', label: 'Movimentação', dica: 'Desarquivamento, redistribuição etc.' },
-  { codigo: 'publicacao', label: 'Publicação', dica: 'Falhas, pendências etc.' },
+  { codigo: 'movimentacao', label: 'Movimentação', labelCurto: 'Movim.', dica: 'Desarquivamento, redistribuição etc.' },
+  { codigo: 'publicacao', label: 'Publicação', labelCurto: 'Public.', dica: 'Falhas, pendências etc.' },
+  { codigo: 'cadastro', label: 'Cadastro', dica: 'Inclusão de partes, exclusão de advogados etc.' },
+  { codigo: 'email', label: 'E-mail', dica: 'Respostas a ofícios, nomeações de peritos e outras mensagens enviadas ao e-mail da UPJ' },
+  { codigo: 'fisicos', label: 'Físicos', dica: 'Processos físicos: desarquivamento, consulta etc.' },
   { codigo: 'audiencias', label: 'Audiências', dica: 'Links de sala virtual, cancelamentos etc.' },
 ];
 

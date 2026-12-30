@@ -5,6 +5,8 @@
  */
 .pu2 {
   --pu2-vermelho: #a11116;
+  /* A mesma cor, para sombras e contornos. Outros aplicativos trocam as duas (ver prazosUpjs.css). */
+  --pu2-cor-rgb: 161 17 22;
   --pu2-vermelho-escuro: #7e0d11;
   --pu2-texto: #1e1e1e;
   --pu2-cinza: #5b5a5a;
@@ -66,7 +68,7 @@
 .pu2[data-tema='escuro'] .pu2-lateral {
   background:
     radial-gradient(70% 35% at 50% 8%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%),
-    radial-gradient(85% 45% at 100% 100%, rgba(161, 17, 22, 0.34) 0%, rgba(161, 17, 22, 0) 70%),
+    radial-gradient(85% 45% at 100% 100%, rgb(var(--pu2-cor-rgb) / 0.34) 0%, rgb(var(--pu2-cor-rgb) / 0) 70%),
     #313235;
 }
 .pu2[data-tema='escuro'] .pu2-faixa {
@@ -113,7 +115,7 @@
   font-family: inherit;
 }
 .pu2 :focus-visible {
-  outline: 3px solid rgba(161, 17, 22, 0.45);
+  outline: 3px solid rgb(var(--pu2-cor-rgb) / 0.45);
   outline-offset: 2px;
 }
 
@@ -199,7 +201,7 @@
   background:
     radial-gradient(70% 35% at 50% 8%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 70%),
     radial-gradient(60% 40% at 0% 100%, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0) 70%),
-    radial-gradient(85% 45% at 100% 100%, rgba(161, 17, 22, 0.32) 0%, rgba(161, 17, 22, 0) 70%),
+    radial-gradient(85% 45% at 100% 100%, rgb(var(--pu2-cor-rgb) / 0.32) 0%, rgb(var(--pu2-cor-rgb) / 0) 70%),
     radial-gradient(60% 40% at 100% 55%, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 70%),
     #565555;
   box-shadow: 6px 0 18px rgba(0, 0, 0, 0.18);
@@ -386,7 +388,7 @@
 .pu2-botao-primario {
   background: var(--pu2-vermelho);
   color: #fff;
-  box-shadow: 0 4px 10px rgba(161, 17, 22, 0.25);
+  box-shadow: 0 4px 10px rgb(var(--pu2-cor-rgb) / 0.25);
 }
 .pu2-botao-primario:hover:not(:disabled) {
   background: var(--pu2-vermelho-escuro);
@@ -411,7 +413,7 @@
   font-size: clamp(22px, 2.6vw, 36px);
   padding: 16px 44px;
   border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(161, 17, 22, 0.28);
+  box-shadow: 0 10px 24px rgb(var(--pu2-cor-rgb) / 0.28);
 }
 
 /* ── Títulos ────────────────────────────────────────────────────── */
@@ -475,7 +477,7 @@
 .pu2-area:focus {
   outline: none;
   border-color: var(--pu2e-borda-vermelha, var(--pu2-vermelho));
-  box-shadow: 0 0 0 3px rgba(161, 17, 22, 0.15);
+  box-shadow: 0 0 0 3px rgb(var(--pu2-cor-rgb) / 0.15);
 }
 .pu2-area {
   resize: vertical;
@@ -607,7 +609,7 @@
   background: var(--pu2-vermelho);
   border-color: var(--pu2e-borda-vermelha, var(--pu2-vermelho));
   color: #fff;
-  box-shadow: 0 4px 12px rgba(161, 17, 22, 0.3);
+  box-shadow: 0 4px 12px rgb(var(--pu2-cor-rgb) / 0.3);
 }
 .pu2-categoria.marcada .radio,
 .pu2-categoria.marcada .icone-cat,
@@ -615,7 +617,7 @@
   color: #fff;
 }
 .pu2-categoria:focus-within {
-  outline: 3px solid rgba(161, 17, 22, 0.45);
+  outline: 3px solid rgb(var(--pu2-cor-rgb) / 0.45);
   outline-offset: 2px;
 }
 
@@ -655,7 +657,7 @@
 }
 .pu2-caixa-erro {
   border-color: var(--pu2e-borda-vermelha, var(--pu2-vermelho));
-  background: var(--pu2e-erro, rgba(161, 17, 22, 0.08));
+  background: var(--pu2e-erro, rgb(var(--pu2-cor-rgb) / 0.08));
 }
 .pu2-caixa-erro .pu2-caixa-titulo svg {
   color: var(--pu2e-letra-vermelha, var(--pu2-vermelho));
@@ -1444,7 +1446,7 @@
 .pu2-alternador button.ativo {
   background: var(--pu2-vermelho);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(161, 17, 22, 0.3);
+  box-shadow: 0 2px 6px rgb(var(--pu2-cor-rgb) / 0.3);
 }
 .pu2-escolhido {
   display: flex;
@@ -1568,7 +1570,7 @@
   transform: translateX(18px);
 }
 .pu2-interruptor input:focus-visible + .trilho {
-  outline: 3px solid rgba(161, 17, 22, 0.45);
+  outline: 3px solid rgb(var(--pu2-cor-rgb) / 0.45);
   outline-offset: 2px;
 }
 /* Categorias que o Analista atende (pílulas marcáveis) */
@@ -1601,7 +1603,7 @@
   height: 1px;
 }
 .pu2-categorias-mini label:focus-within {
-  outline: 3px solid rgba(161, 17, 22, 0.45);
+  outline: 3px solid rgb(var(--pu2-cor-rgb) / 0.45);
   outline-offset: 1px;
 }
 
@@ -2173,7 +2175,7 @@
   color: var(--pu2e-letra-vermelha, var(--pu2-vermelho));
 }
 .pu2-tema:focus-within {
-  outline: 3px solid rgba(161, 17, 22, 0.45);
+  outline: 3px solid rgb(var(--pu2-cor-rgb) / 0.45);
   outline-offset: 4px;
 }
 .pu2-tema-mini {
@@ -2222,7 +2224,7 @@
   width: 23%;
   height: 12%;
   border-radius: 4px;
-  background: #a11116;
+  background: var(--pu2-vermelho);
 }
 .pu2-tema-mini.escura {
   background: #1b1c1e;

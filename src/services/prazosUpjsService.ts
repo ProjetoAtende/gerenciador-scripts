@@ -1,4 +1,4 @@
-/** Prazos das UPJs: chamadas ao banco (funções `prazos_*`, migration 20261230230000). */
+/** Prazos das UPJs: chamadas ao banco (funções `prazos_*`, migrations 20261230230000 e 20261231120000). */
 import type { CategoriaPrazo, ItemPrazo, LinhaPrazo, Prazo } from '../components/prazos-upjs/prazosRegras';
 import { supabase } from './supabaseClient';
 
@@ -59,6 +59,20 @@ export interface AcessoRegistrado {
   papel: PapelPrazos;
   criado_em: string;
 }
+/** Último prazo informado em uma semana (que termina na sexta-feira). */
+export interface PontoSemana {
+  upj_id: string;
+  item: ItemPrazo;
+  semana: string;
+  dia: string;
+  prazo: Prazo;
+  /** Da data do prazo até o dia do informe; nulo em "Outros". */
+  dias: number | null;
+}
+export interface SemanasPrazos {
+  hoje: string;
+  pontos: PontoSemana[];
+}
 export type ItemInformado = { item: ItemPrazo; prazo: Prazo } | { item: ItemPrazo; linhas: LinhaPrazo[] };
 export type RespostaPrazos = { sucesso: boolean; erro?: string };
 
@@ -112,4 +126,10 @@ export const registrarAcesso = () => void chamar<null>('prazos_registrar_acesso'
 export async function listarAcessos(): Promise<AcessoRegistrado[] | null> {
   const r = await chamar<{ acessos: AcessoRegistrado[] } & RespostaPrazos>('prazos_log_acessos_listar');
   return r?.sucesso ? r.acessos : null;
+}
+
+/** Só Gestor (todas as UPJs) e Coordenador (a própria); o banco recusa os demais. */
+export async function listarSemanas(): Promise<SemanasPrazos | null> {
+  const r = await chamar<SemanasPrazos & RespostaPrazos>('prazos_semanas');
+  return r?.sucesso ? r : null;
 }

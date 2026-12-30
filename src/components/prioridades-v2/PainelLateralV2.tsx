@@ -8,7 +8,7 @@ import { PERFIL_CURTO, ehPerfilGestao, ehPerfilUpj, upjCurta } from './prioridad
 import logo from './assets/logo-prioridades.png';
 
 /** Páginas só da v2 (o tipo de tela da v1 não as conhece). */
-export type PaginaExtraV2 = 'creditos' | 'estatisticas';
+export type PaginaExtraV2 = 'creditos' | 'estatisticas' | 'preferencias';
 
 interface Contagem {
   total: number;
@@ -40,7 +40,10 @@ interface Secao {
 interface Props {
   perfil: PerfilUsuarioPrioridades | null;
   perfilEfetivo: PrioridadePerfil | null;
-  nomeCompleto: string;
+  /** Apelido escolhido em Preferências ou, sem ele, o nome do cadastro. */
+  nome: string;
+  /** Foto de perfil; sem ela, o logotipo. */
+  foto: string | null;
   upjs: Upj[];
   contadores: Record<string, Contagem>;
   tela: TelaPrioridades;
@@ -132,6 +135,7 @@ function secoesDoPerfil(
   } else {
     secoes.push({ ...atendentes, grupos: [...atendentes.grupos, { divisor: 'Histórico', itens: [historico] }] });
   }
+  controle.push({ chave: 'preferencias', rotulo: 'Preferências', icone: 'preferencias', tela: { tipo: 'inicial' }, semContador: true, acao: 'preferencias' });
   controle.push({ chave: 'creditos', rotulo: 'Créditos', icone: 'creditos', tela: { tipo: 'inicial' }, semContador: true, acao: 'creditos' });
   secoes.push({ faixa: 'Painel de Controle', grupos: [{ itens: controle }] });
   return secoes;
@@ -144,7 +148,7 @@ function estaAtivo(tela: TelaPrioridades, item: Item, paginaAtiva: PaginaExtraV2
 }
 
 export const PainelLateralV2: React.FC<Props> = (props) => {
-  const { perfil, perfilEfetivo, nomeCompleto, upjs, contadores, tela, irPara, podeCriar, recolhido, alternarRecolhido } = props;
+  const { perfil, perfilEfetivo, nome, foto, upjs, contadores, tela, irPara, podeCriar, recolhido, alternarRecolhido } = props;
   const secoes = secoesDoPerfil(perfilEfetivo, props);
 
   const minhaUpj = perfil?.upj_id ? upjs.find((u) => u.id === perfil.upj_id) : null;
@@ -174,9 +178,9 @@ export const PainelLateralV2: React.FC<Props> = (props) => {
             title="Voltar à tela inicial"
             aria-label="Voltar à tela inicial"
           >
-            <img src={logo} alt="" />
+            <img className={foto ? 'pu2-foto' : undefined} src={foto ?? logo} alt="" />
           </button>
-          <div className="pu2-perfil-nome">{nomeCompleto}</div>
+          <div className="pu2-perfil-nome">{nome}</div>
           <div className="pu2-perfil-papel">{papel}</div>
           {porDesignacao && <div className="pu2-perfil-papel">(por designação)</div>}
         </div>

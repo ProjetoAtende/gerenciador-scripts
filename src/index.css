@@ -88,24 +88,25 @@ html.dark mark {
 /* ============================================================================
    DARK MODE — Form elements (input, textarea, select)
    ============================================================================ */
-html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-html.dark textarea {
+/* Os aplicativos com tema próprio (.pu2) ficam de fora; :where não altera a prioridade das regras. */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(:where(.pu2 *)),
+html.dark textarea:not(:where(.pu2 *)) {
   @apply bg-gray-800 border-gray-600 text-gray-100;
   color-scheme: dark;
 }
 
-html.dark input::placeholder,
-html.dark textarea::placeholder {
+html.dark input:not(:where(.pu2 *))::placeholder,
+html.dark textarea:not(:where(.pu2 *))::placeholder {
   @apply text-gray-400;
 }
 
-html.dark select {
+html.dark select:not(:where(.pu2 *)) {
   @apply bg-gray-800 border-gray-600 text-gray-100;
   color-scheme: dark;
 }
 
 /* Lista nativa do select no dark mode (Windows/Electron costuma herdar fundo escuro) */
-html.dark select option {
+html.dark select:not(:where(.pu2 *)) option {
   background-color: #1f2937;
   color: #f3f4f6;
 }

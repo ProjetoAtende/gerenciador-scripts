@@ -46,7 +46,7 @@ produção antes do merge.
 | #6 | `c3869e5` | 06/12 | **Pacote C**: listas e contadores calculados no servidor (ver abaixo) |
 | #8 | `09a7945` | 06/12 | **Estatísticas** para o Gestor (ver abaixo) |
 | #9 | `8d0bf00` | 06/12 | Estatísticas: "Por categoria" e "Por atendente (%)" (pedido da Dra. Paula) |
-| #10 | (este PR) | 30/12 | **v3.0, Pacotes 1 e 2** (ver abaixo) |
+| #10 | `31ae289` | 30/12 | **v3.0, Pacotes 1 e 2** (ver abaixo) |
 
 Em 28/11/2026 também foram excluídas da produção as 68 anotações de teste que não eram da
 UPJ IX. O backup em JSON ficou fora do repositório.
@@ -99,6 +99,27 @@ merge. A do Pacote 1 não roda de novo depois delas.
 - Telas: `RetencaoCategoria.tsx`, usadas em `DetalheAnotacaoV2.tsx`.
 
 Testes: `scripts/prioridades-v2/teste-v3-pacote-2.sql` (14 grupos) e `RetencaoCategoria.test.tsx`.
+
+## v3.0, Pacote 3 (30/12/2026)
+
+Mockup aprovado pelo Celso. Migration `20261230200000_preferencias_apps.sql`, aplicada nos
+testes e na produção em 30/12/2026 (backup antes; anotações conferidas, sem mudança). Teste: `scripts/prioridades-v2/teste-v3-pacote-3.sql`.
+
+- **Preferências** (`PreferenciasV2.tsx`), no Painel de Controle, para todos os perfis: apelido,
+  foto e tema.
+- **Apelido e foto** ficam em `preferencias_apps` (uma linha por pessoa; só ela lê e grava, por
+  RPC). A foto é recortada e reduzida no navegador (JPEG de 256 x 256) e guardada na própria
+  linha; o arquivo original não é enviado. Anotações, histórico e Estatísticas continuam com o
+  nome do cadastro.
+- **Tema:** usa o `dark_mode` de `user_preferences`, o mesmo do Gerenciador. Na folha de estilos,
+  toda cor que muda é `var(--pu2e-nome, cor-clara)`, e as variáveis só existem em
+  `.pu2[data-tema='escuro']`. Cor nova que precise mudar no escuro segue esse padrão. A impressão
+  não define as variáveis e sai clara.
+- **Campos pretos:** as regras `html.dark input/select/textarea` de `src/index.css` não alcançam
+  mais o que está dentro de `.pu2`, e o tema claro declara `color-scheme: only light`, para o
+  navegador não escurecer os campos por conta própria.
+- **Celular** (até 760 px): o painel lateral vira menu e os campos ocupam a largura toda. As
+  regras são `@media screen`, para não atingir a impressão.
 
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 

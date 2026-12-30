@@ -44,6 +44,10 @@ out['cat-email'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" d="M
 out['cat-fisicos'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" d="M2 3h20a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1"/><path fill="currentColor" fill-rule="evenodd" d="M2.5 9.5h19V19a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM9 12a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2z"/>' };
 // Lista "Retidas" (v3, 30/12/2026).
 out['retidas'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21M8 7h2.8v10H8zm5.2 0H16v10h-2.8z"/>' };
+// Preferências, foto e menu do celular (v3, 30/12/2026).
+out['preferencias'] = { viewBox: '0 0 24 24', body: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M3 6h7m6 0h5M3 12h3m6 0h9M3 18h9m6 0h3"/><circle cx="13" cy="6" r="2.6" fill="currentColor"/><circle cx="9" cy="12" r="2.6" fill="currentColor"/><circle cx="15" cy="18" r="2.6" fill="currentColor"/>' };
+out['pessoa'] = { viewBox: '0 0 24 24', body: '<path fill="currentColor" d="M12 12a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2m0 2.2c-4.600 0-8.400 2.400-8.400 5.600v1.400h16.800v-1.400c0-3.200-3.800-5.600-8.400-5.600"/>' };
+out['menu'] = { viewBox: '0 0 24 24', body: '<path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M4 6.500h16M4 12h16M4 17.500h16"/>' };
 const ts = `/* Arquivo GERADO por scripts de apoio (não editar à mão).
  * Ícones da v2 de Prioridades e Urgências, embutidos (sem chamadas externas).
  * Origem: conjuntos do Iconify indicados no guia de ícones das maquetes, e alguns desenhos do próprio Penpot.

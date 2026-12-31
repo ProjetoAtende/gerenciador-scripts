@@ -141,7 +141,7 @@ const Formulario: React.FC<Props> = ({ usuarioId, cadastro, vara, hoje, reporteI
               </div>
               <label className="pu2-marcacao ct-marca">
                 <input type="checkbox" checked={v.responde} onChange={(e) => mudar({ responde: e.target.checked })} />
-                Vaga sem titular: esta pessoa responde pela Vara
+                Não é titular: responde pela Vara por designação
               </label>
               <Caixa rotulo="E-mail do gabinete">
                 <input className="pu2-entrada" type="email" aria-label={`E-mail do gabinete: ${de}`} maxLength={120} value={v.email} aria-invalid={!emailValido(v.email)} onChange={(e) => mudar({ email: e.target.value })} />

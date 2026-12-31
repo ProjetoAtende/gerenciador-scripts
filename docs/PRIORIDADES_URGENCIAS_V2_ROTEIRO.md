@@ -175,6 +175,9 @@ banco em `20261231200000_contatos_magistrados.sql`; teste em `scripts/prioridade
 - **Versão para Impressão:** modelo do Balcão Virtual, para qualquer dia. Nunca leva sala,
   observações nem campos personalizados (há teste para isso).
 - **Dados reais não ficam neste repositório, que é público.** A carga inicial é um arquivo à parte.
+  Migration e carga aplicadas na produção em 31/12/2026 (backup antes; anotações conferidas, sem mudança).
+- **Caixa "Não é titular: responde pela Vara por designação":** para quem responde de forma contínua
+  (nota "responde pela vara" do PDF). Ausência com início e término é substituição.
 - **Reaproveitado do Prazos:** `BuscaProcesso` ganhou `dica` e `exigeVara`; `LogPrazos`, `listar`;
   `CreditosPrazos`, `criadoPor`. As telas do Prazos continuam idênticas.
 

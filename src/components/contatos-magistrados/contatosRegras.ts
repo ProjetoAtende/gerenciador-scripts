@@ -14,7 +14,7 @@ export type Tratamento = '' | 'Dr.' | 'Dra.';
 export interface Titular {
   trat: Tratamento;
   nome: string;
-  /** Vaga sem titular: a pessoa responde pela Vara. */
+  /** Não é titular: responde pela Vara por designação. */
   responde: boolean;
   email: string;
   sala: string;

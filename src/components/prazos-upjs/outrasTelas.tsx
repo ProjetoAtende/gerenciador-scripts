@@ -18,6 +18,7 @@ const PAPEL_LOG: Record<string, string> = {
   coordenador: 'Coordenador(a)',
   informante: 'Informante',
   upj: 'Consulta (UPJ)',
+  consulta: 'Consulta',
 };
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 

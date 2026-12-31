@@ -203,6 +203,28 @@ regras aprovados pelo Celso em 31/12/2026.
 - Testes: `scripts/prioridades-v2/teste-v3-pacote-8.sql`, `PrazoUpj.test.tsx`, `abrirContatos.test.tsx`,
   `botaoContatos.test.tsx`.
 
+## v3.0, Pacote 9: aplicativo Escala de Atendentes (31/12/2026)
+
+Branch `escala-pacote-9`, migration `20270102100000`, só no banco de testes. Mockup e oito regras
+aprovados pelo Celso em 31/12/2026. Código em `src/components/escala-atendentes`.
+
+- **Acesso:** só o Gestor e quem ele libera como Consulta (tela "Equipe e horários"). Quem tem os
+  dois perfis fica com a Consulta. Tudo passa pelas funções `escala_at_*`; as tabelas são fechadas.
+- **Privacidade:** não há campo de motivo. Para a Consulta, o servidor troca o tipo da ausência por
+  `ausente` antes de enviar.
+- **Contas:** `escalaRegras.ts`, no navegador. Férias, licença e falta tiram o dia inteiro; consulta,
+  atraso e almoço, só as horas. Mede-se no início de cada meia hora.
+- **Horários:** expediente e almoço são eventos com data de início; o mais recente vale. Com data
+  final, depois dela volta o anterior. Sem expediente informado, a pessoa conta no dia, não no horário.
+- **Equipe:** vem do cadastro do Boss Only (`escala_at_sincronizar`). Quem sai fica no passado.
+- **Mínimo:** opcional, conferido das 11h às 17h. Só avisa.
+- **Dias sem expediente:** a lista `prioridades_dias_sem_expediente`.
+- **Escala antiga:** o cartão novo (`home.card.escala_atendentes`) ocupa o lugar dela na Home. Os
+  arquivos (`src/components/escala`) e as tabelas continuam, sem uso.
+- Testes: `scripts/prioridades-v2/teste-v3-pacote-9.sql`, `escalaRegras.test.ts`, `telas.test.tsx`.
+  Dados fictícios: `massa-pacote-9.sql` (só no banco de testes).
+- **Antes da produção:** conferir que a Escala antiga continua sem dados e designar logo a Consulta.
+
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 
 **Problema:** na primeira semana de uso, o número do painel lateral não batia com o da lista

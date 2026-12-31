@@ -199,6 +199,7 @@ regras aprovados pelo Celso em 31/12/2026.
   Só abrem pelo botão "Ver os contatos da Vara", na caixa da localização e, nos tipos cujo
   `aviso_link_label` começa por "Contatos", também no aviso. Um quadro por vez, sob a caixa clicada.
 - **Ordem do formulário:** Sistema, UPJ e Vara, quando pedidos, vêm logo depois do Tipo.
+- Migration aplicada na produção em 31/12/2026 (backup antes; anotações conferidas, sem mudança).
 - Testes: `scripts/prioridades-v2/teste-v3-pacote-8.sql`, `PrazoUpj.test.tsx`, `abrirContatos.test.tsx`,
   `botaoContatos.test.tsx`.
 

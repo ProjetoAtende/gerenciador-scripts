@@ -27,6 +27,8 @@ BEGIN
   UPDATE public.escala_at_config SET equipe_id = (SELECT id FROM public.equipes WHERE nome = 'Atende'), minimo = NULL, iniciada_em = NULL;
   UPDATE public.users SET equipe_id = (SELECT id FROM public.equipes WHERE nome = 'Atende') WHERE email LIKE '%.teste@example.com';
   f := pg_temp.util(h + 40, 1);
+  -- Gestor com UPJ vinculada no perfil (migration 20270102120000): continua na equipe.
+  UPDATE public.prioridades_usuarios_perfil SET upj_id = (SELECT id FROM public.prioridades_upjs ORDER BY codigo LIMIT 1) WHERE usuario_id = pg_temp.uid('gestor');
 
   -- 1. Papéis: só o Gestor
   FOR x IN SELECT * FROM (VALUES ('conferente'), ('atendente'), ('coord.upj9'), ('analista.upj9')) v(q) LOOP
@@ -39,6 +41,7 @@ BEGIN
   a := pg_temp.pessoa('atendente'); b := pg_temp.pessoa('atendente2');
   IF a IS NULL OR b IS NULL THEN RAISE EXCEPTION 'equipe não carregada: %', r->'pessoas'; END IF;
   PERFORM pg_temp.igual(pg_temp.pessoa('coord.upj9'), NULL::bigint, 'UPJ fora da equipe');
+  IF pg_temp.pessoa('gestor') IS NULL THEN RAISE EXCEPTION 'gestor com UPJ ficou fora da equipe'; END IF;
   PERFORM pg_temp.igual(pg_temp.conta('atendente', h - 100), true, 'equipe inicial conta no passado');
   v_ok := v_ok || '1 papéis'::text;
 

@@ -181,6 +181,28 @@ banco em `20261231200000_contatos_magistrados.sql`; teste em `scripts/prioridade
 - **Reaproveitado do Prazos:** `BuscaProcesso` ganhou `dica` e `exigeVara`; `LogPrazos`, `listar`;
   `CreditosPrazos`, `criadoPor`. As telas do Prazos continuam idênticas.
 
+## v3.0, Pacote 8: integração entre os aplicativos (31/12/2026)
+
+Branch `integracao-pacote-8`, migration `20270101100000`, só no banco de testes. Mockup e oito
+regras aprovados pelo Celso em 31/12/2026.
+
+- **Prazo da UPJ:** no tipo `prazo-excedido`, a Nova Anotação pede a providência e a entrada na
+  fila ou localizador. A conta é só do banco (`prioridades_v2_avaliar_prazo`, interna); a tela usa
+  `prioridades_v2_conferir_prazo` (só TJSP Atende) e o envio confere de novo. O cabeçalho da
+  migration lista os resultados. `dentro` e `gabinete` param o envio; o Gestor segue com justificativa.
+- **Qual prazo vale:** o do sistema do processo; sem ele, o geral; só do outro sistema, não compara.
+  Se a UPJ detalhou por tipo (ex.: Mandados e Cartas), a tela pergunta qual é.
+- **Registro:** `prazo_upj` (retrato do envio, visível à UPJ) e `prazo_excecao` (interna). Se a UPJ
+  ou o tipo mudar na conferência, um gatilho apaga os dois; o histórico conserva.
+- **Telas anteriores e v1:** enviam sem a chave `prazo_upj` e continuam aceitas, sem conferência.
+- **Contatos da Vara:** `ContatosDaVara.tsx` usa os dados e o cartão do Contatos de Magistrados.
+  Só abrem pelo botão "Ver os contatos da Vara", na caixa da localização e, nos tipos cujo
+  `aviso_link_label` começa por "Contatos", também no aviso. Um quadro por vez, sob a caixa clicada.
+- **Ordem do formulário:** Sistema, UPJ e Vara, quando pedidos, vêm logo depois do Tipo.
+- Migration aplicada na produção em 31/12/2026 (backup antes; anotações conferidas, sem mudança).
+- Testes: `scripts/prioridades-v2/teste-v3-pacote-8.sql`, `PrazoUpj.test.tsx`, `abrirContatos.test.tsx`,
+  `botaoContatos.test.tsx`.
+
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 
 **Problema:** na primeira semana de uso, o número do painel lateral não batia com o da lista

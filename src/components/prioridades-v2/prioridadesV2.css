@@ -2496,3 +2496,135 @@
     display: none;
   }
 }
+
+/* ── v3, Pacote 8: prazo da UPJ e contatos da Vara na Nova Anotação ── */
+.pu2 .pu2-cprazo {
+  border-left: 4px solid var(--pu2-vermelho);
+  padding: 2px 0 2px 16px;
+  margin-bottom: 20px;
+}
+.pu2 .pu2-cprazo .pu2-campo {
+  margin-bottom: 8px;
+}
+.pu2 .pu2-cprazo .pu2-caixa {
+  margin: 12px 0 0;
+}
+.pu2 .pu2-cprazo .pu2-caixa p {
+  margin: 8px 0 0;
+}
+.pu2-cprazo-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 0 18px;
+}
+.pu2-cprazo-comparacao {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  margin: 10px 0 0;
+}
+.pu2-cprazo-comparacao dt {
+  font-size: 14px;
+  font-weight: 500;
+}
+.pu2-cprazo-comparacao dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.pu2-cprazo-comparacao dd.nota {
+  font-size: 13px;
+  font-weight: 500;
+}
+.pu2-cprazo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.pu2 .pu2-cprazo-excecao {
+  margin-top: 12px;
+}
+.pu2 .pu2-cprazo-erro {
+  color: var(--pu2e-letra-vermelha, var(--pu2-vermelho));
+  font-weight: 700;
+}
+/* Azul do Contatos de Magistrados: é consulta opcional, e o vermelho fica para as etapas do formulário. */
+.pu2 .pu2-ver-contatos {
+  --pu2-vermelho: #006bad;
+  --pu2-vermelho-escuro: #00507f;
+  --pu2-cor-rgb: 0 107 173;
+  margin-top: 12px;
+  font-size: 15px;
+  padding: 9px 18px;
+}
+.pu2.pu2-contatos-vara {
+  display: block;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  background: var(--pu2e-superficie, #fff);
+  border: 2px solid #006bad;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+}
+.pu2-contatos-vara > header,
+.pu2-contatos-vara > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+}
+.pu2-contatos-vara > header {
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+.pu2-contatos-vara > header svg {
+  color: var(--pu2e-letra-vermelha);
+}
+.pu2-contatos-vara > header small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.pu2-contatos-vara > footer {
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.pu2.contatos.pu2-contatos-vara .ct-vaga {
+  border: 1px solid var(--pu2-cinza-borda);
+  border-radius: 10px;
+  padding: 11px 14px;
+  box-shadow: none;
+}
+.pu2.contatos.pu2-contatos-vara .ct-vaga > header {
+  margin-bottom: 8px;
+}
+.pu2.contatos.pu2-contatos-vara .ct-pessoa h3 {
+  font-size: 18px;
+}
+/* Sala e dias lado a lado só quando os cinco dias cabem; senão, um embaixo do outro. */
+.pu2.contatos.pu2-contatos-vara .ct-par {
+  display: flex;
+  flex-wrap: wrap;
+}
+.pu2.contatos.pu2-contatos-vara .ct-par > * {
+  flex: 1 1 130px;
+}
+.pu2.contatos.pu2-contatos-vara .ct-par > :last-child {
+  flex: 1 0 auto;
+}
+.pu2-contatos-escolha {
+  max-width: 460px;
+}
+@media (max-width: 760px) {
+  .pu2 .pu2-cprazo {
+    padding-left: 10px;
+  }
+  .pu2-contatos-vara > header small {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

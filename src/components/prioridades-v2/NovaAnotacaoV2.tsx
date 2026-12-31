@@ -15,6 +15,10 @@
  *
  * v3, Pacote 1 (29/12/2026): Vara obrigatória; o preenchimento fica guardado como rascunho
  * e a resposta tardia do Datajud não esconde nem desfaz nada (ver novaAnotacaoApoio.ts).
+ *
+ * v3, Pacote 8 (31/12/2026): no tipo "Prazo previsto para cumprimento excedido", o prazo da
+ * UPJ é conferido antes de seguir; nos tipos cujo aviso manda procurar o(a) Magistrado(a), um
+ * botão abre os contatos da Vara. Por isso Sistema, UPJ e Vara vêm logo depois do Tipo.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PerfilUsuarioPrioridades, TipoPrioridade, TipoSolicitante, Upj } from '../../types/Prioridades';
@@ -39,12 +43,17 @@ import { SeletorCategoria } from './SeletorCategoria';
 import { Icone } from './Icone';
 import { faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
 import { LogoPlataforma } from './LogoPlataforma';
+import { ContatosDaVara } from './ContatosDaVara';
+import { IconePrazos } from '../prazos-upjs/IconePrazos';
+import { ConferirPrazo } from './PrazoUpj';
+import { impedeEnvio, PRAZO_VAZIO, prazoLibera, providenciaValida, TIPO_PRAZO, usePrazoUpj } from './prazoConferencia';
 import { lerRascunho, limparRascunho, mesclarLocalizacao, salvarRascunho } from './novaAnotacaoApoio';
 
 interface Props {
   perfil: PerfilUsuarioPrioridades | null;
   onCriada: (mensagem: string) => void;
   onVoltar: () => void;
+  onAbrirContatos: (vara: number) => void;
 }
 
 const LIMITE_RESUMIDA = 100;
@@ -71,6 +80,7 @@ const ESTADO_INICIAL: NovaAnotacaoPayloadV2 = {
   descricao_prioridade: '',
   descricao_resumida: '',
   observacao_adicional_atende: '',
+  prazo_upj: PRAZO_VAZIO,
 };
 
 const Obrigatorio = () => (
@@ -87,7 +97,7 @@ const STATUS_DJEN: Record<string, NovaAnotacaoPayloadV2['validacao_djen_status']
   vazio: 'sem_comunicacao',
 };
 
-export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) => {
+export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar, onAbrirContatos }) => {
   const souGestor = perfil?.perfil === 'gestor';
 
   const usuarioId = perfil?.usuario_id ?? null;
@@ -96,6 +106,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const [avisoRascunho, setAvisoRascunho] = useState(rascunho !== null);
 
   const [form, setForm] = useState<NovaAnotacaoPayloadV2>(rascunho?.form ?? ESTADO_INICIAL);
+  /** Onde os contatos da Vara estão abertos: sob "Processo localizado!" ou sob o aviso do tipo. */
+  const [contatosEm, setContatosEm] = useState<'topo' | 'aviso' | null>(null);
   const [tiposSolicitante, setTiposSolicitante] = useState<CatalogoItem[]>([]);
   const [tiposPrioridade, setTiposPrioridade] = useState<CatalogoItem[]>([]);
   const [upjs, setUpjs] = useState<Upj[]>([]);
@@ -134,6 +146,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const varaEscolhida = useRef(rascunho?.varaEscolhida ?? false);
   const upjsRef = useRef<Upj[]>([]);
   const topoRef = useRef<HTMLDivElement>(null);
+  const tipoRef = useRef<HTMLSelectElement>(null);
   /** Enviada com sucesso: o rascunho não volta a ser gravado. */
   const enviada = useRef(false);
 
@@ -230,6 +243,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
     setPendentes([]);
     setErroGeral(null);
     setAvisoRascunho(false);
+    setContatosEm(null);
     limparRascunho();
   };
 
@@ -263,7 +277,16 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const mostrarSolicitante = liberado || (consultaConcluida && form.tipo_solicitante !== '');
   const mostrarCategoria = mostrarSolicitante && form.tipo_solicitante !== '';
   const mostrarTipo = mostrarCategoria && form.categoria !== '';
-  const mostrarRestante = mostrarTipo && form.tipo_prioridade !== '';
+  const mostrarDestino = mostrarTipo && form.tipo_prioridade !== '';
+  // Rascunho guardado antes do Pacote 8 não tem o campo.
+  const prazoDigitado = form.prazo_upj ?? PRAZO_VAZIO;
+  const prazo = { ...prazoDigitado, item: providenciaValida(prazoDigitado.item, form.categoria) };
+  const pedePrazo = mostrarTipo && form.tipo_prioridade === TIPO_PRAZO;
+  const consultaPrazo = usePrazoUpj(pedePrazo, form.upj_id, form.plataforma ?? null, prazo);
+  const prazoOk = !pedePrazo || prazoLibera(consultaPrazo.conta, prazo, souGestor);
+  const mostrarRestante = mostrarDestino && prazoOk;
+  // "Contatos – TJSP Atende" no aviso do tipo: em vez do nome, o botão que abre os contatos.
+  const avisoPedeContatos = mostrarTipo && /^Contatos/.test(tipoPrioridadeSelecionado?.aviso_link_label ?? '');
 
   const upjDoForm = form.upj_id ? upjs.find((u) => u.id === form.upj_id) ?? null : null;
   const upjAutomatica = Boolean(localizacao?.upj && upjDoForm && upjDoForm.codigo === localizacao.upj.codigo && !excecaoAberta);
@@ -271,6 +294,18 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
   const varaDasFontes = form.vara !== null && (form.vara_fonte === 'datajud' || form.vara_fonte === 'djen');
   // Sem UPJ definida, a Vara pode ser escolhida direto (1.ª a 45.ª), e a UPJ vem com ela.
   const opcoesVara = upjDoForm ? varasDaUpjV2(upjDoForm) : TODAS_AS_VARAS;
+
+  const escolherVara = (v: number | null) => {
+    varaEscolhida.current = v !== null;
+    const upjDaVara = v !== null ? upjs.find((u) => varasDaUpjV2(u).includes(v))?.id ?? null : null;
+    setForm((prev) => ({
+      ...prev,
+      vara: v,
+      vara_fonte: v !== null ? 'atendente' : null,
+      upj_id: prev.upj_id ?? upjDaVara,
+    }));
+    if (!form.upj_id && upjDaVara) abrirRegra(upjDaVara, form.tipo_prioridade, form.categoria);
+  };
 
   const abrirRegra = useCallback(
     (upj: string | null, tipo: string, categoria: string) => {
@@ -375,6 +410,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
       validacao_djen_status: 'nao_consultado',
       validacao_djen_em: null,
       validacao_djen_detalhe: null,
+      // A data de entrada na fila era do outro processo.
+      prazo_upj: PRAZO_VAZIO,
     }));
 
     if (digitos === 20) void consultar(formatado);
@@ -401,6 +438,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
     if (!form.categoria) faltando.push('Categoria da Anotação');
     if (!form.tipo_prioridade) faltando.push('Tipo da Prioridade ou Urgência');
     if (form.tipo_prioridade === 'outros' && !form.descricao_tipo_outros.trim()) faltando.push('Descrição do Tipo (Outros)');
+    if (!prazoOk) faltando.push('Conferência do prazo da UPJ');
+    else if (pedePrazo && consultaPrazo.conta && impedeEnvio(consultaPrazo.conta) && !prazo.excecao?.trim()) faltando.push('Justificativa para enviar com a UPJ dentro do prazo');
     if (!form.evento_folha.trim()) faltando.push('Evento(s) ou Folha(s)');
     if (!form.descricao_prioridade.trim()) faltando.push('Descrição Detalhada');
     if (faltando.length > 0) {
@@ -419,12 +458,15 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         vara_fonte: form.vara === null ? null : varaEscolhida.current ? 'atendente' : form.vara_fonte ?? 'atendente',
         urgentissimo: souGestor && urgentissimo,
         competencia_excecao: excecaoAberta ? excecaoTexto.trim() : '',
+        prazo_upj: pedePrazo ? prazo : undefined,
       });
 
       if (!resposta.sucesso) {
         if (resposta.pode_excecao && souGestor) setExcecaoAberta(true);
         setErroGeral(resposta.erro ?? 'Não foi possível registrar a anotação.');
         if (resposta.campos_pendentes) setPendentes(resposta.campos_pendentes);
+        // A UPJ pode ter informado outro prazo enquanto a anotação era escrita.
+        if (pedePrazo) consultaPrazo.conferir();
         topoRef.current?.scrollIntoView({ behavior: 'smooth' });
         return;
       }
@@ -449,6 +491,23 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
       : 'A anotação será enviada para conferência do Gestor.';
 
   const avisosLocalizacao = (localizacao?.avisos ?? []).filter((a) => !/Datajud não respondeu/.test(a.texto));
+
+  // Os contatos só aparecem quando o Atendente pede, logo abaixo da caixa em que clicou.
+  const botaoContatos = (lugar: 'topo' | 'aviso') =>
+    liberado && (
+      <button
+        type="button"
+        className="pu2-botao pu2-botao-primario pu2-ver-contatos"
+        aria-expanded={contatosEm === lugar}
+        onClick={() => setContatosEm((atual) => (atual === lugar ? null : lugar))}
+      >
+        <IconePrazos nome="martelo" tamanho={18} />
+        {contatosEm === lugar ? 'Ocultar os contatos da Vara' : 'Ver os contatos da Vara'}
+      </button>
+    );
+  const quadroContatos = (lugar: 'topo' | 'aviso') =>
+    liberado &&
+    contatosEm === lugar && <ContatosDaVara vara={form.vara} opcoes={opcoesVara} onVara={escolherVara} onAbrir={onAbrirContatos} />;
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -594,6 +653,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           </div>
           {plataforma && <LogoPlataforma className="pu2-processo-plataforma" plataforma={plataforma} />}
           {avisoDatajud && <p className="pu2-ajuda" style={{ marginTop: 8 }}>{avisoDatajud}</p>}
+          {botaoContatos('topo')}
         </div>
       )}
 
@@ -608,6 +668,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
             : datajudPendente
               ? 'Não há publicações deste processo no Diário Eletrônico. O Datajud está sendo consultado em segundo plano: você já pode preencher a anotação e escolher a UPJ abaixo.'
               : 'Não há publicações deste processo no Diário Eletrônico nem dados no Datajud. Isso não quer dizer que ele não exista: confira o número e, se estiver correto, siga com a anotação escolhendo a UPJ abaixo.'}
+          <div>{botaoContatos('topo')}</div>
         </div>
       )}
 
@@ -621,6 +682,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           ))}
         </ul>
       )}
+
+      {quadroContatos('topo')}
 
       {/* ── E: anotações dos últimos 120 dias, de qualquer autor ──── */}
       <AnterioresV2 anteriores={anteriores} onVer={setConsultaAnteriorId} />
@@ -709,11 +772,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
           </label>
           <select
             id="pu2-tipo"
+            ref={tipoRef}
             className="pu2-selecao"
             value={form.tipo_prioridade}
             onChange={(e) => {
               const valor = e.target.value as TipoPrioridade;
               atualizar('tipo_prioridade', valor);
+              // Os contatos abertos no aviso eram do tipo anterior.
+              setContatosEm((atual) => (atual === 'aviso' ? null : atual));
               abrirRegra(form.upj_id, valor, form.categoria);
             }}
           >
@@ -727,14 +793,14 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         </div>
       )}
 
-      {mostrarTipo && tipoPrioridadeSelecionado?.aviso && (
+      {mostrarTipo && !pedePrazo && tipoPrioridadeSelecionado?.aviso && (
         <div className="pu2-caixa pu2-caixa-aviso">
           <div className="pu2-caixa-titulo">
             <Icone nome="aviso" tamanho={20} />
             Aviso
           </div>
           {tipoPrioridadeSelecionado.aviso}
-          {tipoPrioridadeSelecionado.aviso_link_label && (
+          {tipoPrioridadeSelecionado.aviso_link_label && !avisoPedeContatos && (
             <div style={{ marginTop: 6, fontWeight: 700 }}>
               {tipoPrioridadeSelecionado.aviso_link_url ? (
                 <a href={tipoPrioridadeSelecionado.aviso_link_url} target="_blank" rel="noreferrer" style={{ color: 'var(--pu2-vermelho)' }}>
@@ -745,10 +811,12 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
               )}
             </div>
           )}
+          {avisoPedeContatos && <div>{botaoContatos('aviso')}</div>}
         </div>
       )}
+      {avisoPedeContatos && quadroContatos('aviso')}
 
-      {mostrarRestante && form.tipo_prioridade === 'outros' && (
+      {mostrarDestino && form.tipo_prioridade === 'outros' && (
         <div className="pu2-campo">
           <label htmlFor="pu2-tipo-outros" className="pu2-rotulo">
             Qual é o tipo? <Obrigatorio />
@@ -763,7 +831,8 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
         </div>
       )}
 
-      {mostrarRestante && (
+      {/* ── Destino: Sistema, UPJ e Vara, quando a localização não os traz ── */}
+      {mostrarDestino && (
         <>
           {!localizacao?.sistema.valor && (
             <div className="pu2-campo">
@@ -822,18 +891,7 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
                 id="pu2-vara"
                 className="pu2-selecao"
                 value={form.vara ?? ''}
-                onChange={(e) => {
-                  const v = e.target.value ? Number(e.target.value) : null;
-                  varaEscolhida.current = v !== null;
-                  const upjDaVara = v !== null ? upjs.find((u) => varasDaUpjV2(u).includes(v))?.id ?? null : null;
-                  setForm((prev) => ({
-                    ...prev,
-                    vara: v,
-                    vara_fonte: v !== null ? 'atendente' : null,
-                    upj_id: prev.upj_id ?? upjDaVara,
-                  }));
-                  if (!form.upj_id && upjDaVara) abrirRegra(upjDaVara, form.tipo_prioridade, form.categoria);
-                }}
+                onChange={(e) => escolherVara(e.target.value ? Number(e.target.value) : null)}
               >
                 <option value="">Selecione…</option>
                 {opcoesVara.map((v) => (
@@ -849,7 +907,28 @@ export const NovaAnotacaoV2: React.FC<Props> = ({ perfil, onCriada, onVoltar }) 
               </p>
             </div>
           )}
+        </>
+      )}
 
+      {/* ── v3, 1.3.1: prazo informado pela UPJ ─────────────────── */}
+      {pedePrazo && upjDoForm && (
+        <ConferirPrazo
+          dados={prazo}
+          onMudar={(d) => atualizar('prazo_upj', d)}
+          consulta={consultaPrazo}
+          categoria={form.categoria}
+          upj={upjCurta(upjDoForm)}
+          souGestor={souGestor}
+          onOutroTipo={() => {
+            atualizar('tipo_prioridade', '');
+            tipoRef.current?.focus();
+          }}
+        />
+      )}
+      {pedePrazo && !upjDoForm && <p className="pu2-ajuda">Escolha a UPJ ou a Vara acima para conferir o prazo.</p>}
+
+      {mostrarRestante && (
+        <>
           <div className="pu2-campo">
             <label htmlFor="pu2-evento" className="pu2-rotulo">
               Evento(s) ou Folha(s) <Obrigatorio />

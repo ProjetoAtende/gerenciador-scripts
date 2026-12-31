@@ -158,6 +158,29 @@ Branch `prazos-upjs-pacote-5`. Migration `20261231120000_prazos_upjs_graficos.sq
 - **Cores:** `--gf-1` a `--gf-7`, em ordem fixa por prazo, conferidas para daltonismo nos dois temas. Não trocar uma cor isolada.
 - **Testes:** `scripts/prioridades-v2/teste-v3-pacote-5.sql`, `prazosSeries.test.ts` e `TelaGraficos.test.tsx`.
 
+## v3.0, Pacote 7: aplicativo Contatos de Magistrados (30/12/2026)
+
+Código em `src/components/contatos-magistrados/` e `src/services/contatosMagistradosService.ts`;
+banco em `20261231200000_contatos_magistrados.sql`; teste em `scripts/prioridades-v2/teste-v3-pacote-7.sql`
+(desfaz tudo no fim). Usa a moldura do Prioridades e as peças do Prazos das UPJs, em azul `#006BAD`.
+
+- **Quem usa:** só o TJSP Atende. Gestor (o mesmo do Prioridades), Curador (designado aqui) e
+  Atendente (consulta, reporta e imprime). Quem é de UPJ é recusado pelo banco, mesmo com o cartão
+  liberado. Permissão do cartão: `home.card.contatos_magistrados`.
+- **Contato em um dia** = soma das alterações com início até aquele dia (`contatosRegras.ts`). Cada
+  alteração guarda só os campos que mudaram; por isso a agendada não desfaz correções posteriores.
+- **Substituição:** entra e sai pela data, sem tarefa agendada. Cada substituto pode ter período,
+  e-mail, sala e divisão do trabalho próprios; o padrão é usar e-mail e sala do titular. Não há
+  campo de motivo da ausência. Duas substituições da mesma vaga não podem se sobrepor.
+- **Versão para Impressão:** modelo do Balcão Virtual, para qualquer dia. Nunca leva sala,
+  observações nem campos personalizados (há teste para isso).
+- **Dados reais não ficam neste repositório, que é público.** A carga inicial é um arquivo à parte.
+  Migration e carga aplicadas na produção em 31/12/2026 (backup antes; anotações conferidas, sem mudança).
+- **Caixa "Não é titular: responde pela Vara por designação":** para quem responde de forma contínua
+  (nota "responde pela vara" do PDF). Ausência com início e término é substituição.
+- **Reaproveitado do Prazos:** `BuscaProcesso` ganhou `dica` e `exigeVara`; `LogPrazos`, `listar`;
+  `CreditosPrazos`, `criadoPor`. As telas do Prazos continuam idênticas.
+
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 
 **Problema:** na primeira semana de uso, o número do painel lateral não batia com o da lista

@@ -290,8 +290,16 @@ export const BuscaVara: React.FC<{ upjs: Upj[]; onVara: (vara: number, upj: Upj)
 
 type EstadoBusca = { tipo: 'parada' } | { tipo: 'buscando'; demorada: boolean } | { tipo: 'aviso'; texto: string };
 
+/** `dica`: texto do campo grande. `exigeVara`: não basta a UPJ, e a pesquisa começa sozinha com o número completo. */
+interface BuscaProcessoProps {
+  upjs: Upj[];
+  onAchar: (processo: string, vara: number | null, upj: Upj) => void;
+  grande?: boolean;
+  dica?: string;
+  exigeVara?: boolean;
+}
 /** Acha a UPJ do processo: primeiro na DJEN (rápida); se ela não souber, no Datajud (pode demorar). */
-export const BuscaProcesso: React.FC<{ upjs: Upj[]; onAchar: (processo: string, vara: number | null, upj: Upj) => void; grande?: boolean }> = ({ upjs, onAchar, grande }) => {
+export const BuscaProcesso: React.FC<BuscaProcessoProps> = ({ upjs, onAchar, grande, dica = 'Digite o número do processo para localizar a UPJ', exigeVara }) => {
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState<EstadoBusca>({ tipo: 'parada' });
   const consulta = useRef(0);
@@ -302,13 +310,13 @@ export const BuscaProcesso: React.FC<{ upjs: Upj[]; onAchar: (processo: string, 
     setEstado({ tipo: 'parada' });
   };
 
-  const buscar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const { numero } = complementarProcesso(texto);
+  const buscar = async (digitado: string) => {
+    const { numero } = complementarProcesso(digitado);
     if (!processoCompleto(numero)) return setEstado({ tipo: 'aviso', texto: 'Número incompleto. Digite ao menos até o ano (ex.: 1076547-84.2025).' });
     const id = ++consulta.current;
     setTexto(formatarProcessoCnj(numero));
     let falha = '';
+    let soUpj: Upj | null = null;
     for (const modo of ['rapido', 'completo'] as const) {
       setEstado({ tipo: 'buscando', demorada: modo === 'completo' });
       const r = await localizarProcesso(numero, modo);
@@ -322,29 +330,37 @@ export const BuscaProcesso: React.FC<{ upjs: Upj[]; onAchar: (processo: string, 
       if (escopo.situacao === 'fora') return setEstado({ tipo: 'aviso', texto: 'Este processo não é das UPJs Cíveis do Foro Central.' });
       const codigo = achada?.codigo ?? (vara !== null ? codigoUpjPorVara(vara) : null);
       const upj = upjs.find((u) => u.codigo === codigo);
-      if (upj) {
+      if (upj && exigeVara && vara === null) soUpj = upj;
+      else if (upj) {
         setEstado({ tipo: 'parada' });
         setTexto('');
         return onAchar(formatarProcessoCnj(numero), vara, upj);
       }
     }
-    setEstado({ tipo: 'aviso', texto: falha || 'Não encontrei a UPJ deste processo. Confira o número ou escolha a Vara ou a UPJ.' });
+    if (soUpj) return setEstado({ tipo: 'aviso', texto: `O processo é da ${nomeUpj(soUpj)}, mas não encontrei a Vara. Escolha uma entre a ${faixaCurta(soUpj)}.` });
+    setEstado({ tipo: 'aviso', texto: falha || `Não encontrei a ${exigeVara ? 'Vara' : 'UPJ'} deste processo. Confira o número ou escolha a Vara${exigeVara ? '' : ' ou a UPJ'}.` });
   };
 
   const buscando = estado.tipo === 'buscando';
   return (
-    <form className={`pz-processo${grande ? ' grande' : ''}`} onSubmit={(e) => void buscar(e)}>
+    <form className={`pz-processo${grande ? ' grande' : ''}`} onSubmit={(e) => {
+        e.preventDefault();
+        void buscar(texto);
+      }}
+    >
       <div>
         <input
           className="pu2-entrada"
           aria-label="Número do processo"
           inputMode="numeric"
           autoComplete="off"
-          placeholder={grande ? 'Digite o número do processo para localizar a UPJ' : 'Digite o n.º do processo'}
+          placeholder={grande ? dica : 'Digite o n.º do processo'}
           value={texto}
           onChange={(e) => {
-            setTexto(formatarProcessoCnj(e.target.value));
+            const novo = formatarProcessoCnj(e.target.value);
+            setTexto(novo);
             if (estado.tipo !== 'parada') parar();
+            if (exigeVara && novo !== texto && novo.replace(/\D/g, '').length === 20) void buscar(novo);
           }}
         />
         <button type="submit" className="pu2-botao pu2-botao-primario" disabled={buscando}>

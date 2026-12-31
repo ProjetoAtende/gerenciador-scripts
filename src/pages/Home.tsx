@@ -14,6 +14,8 @@ import { HomeInstitutionalHeader } from '../components/HomeInstitutionalHeader';
 import { lerPrioridadesSessao } from '../components/prioridades/prioridadesSessao';
 import { lerPrioridadesV2Sessao } from '../components/prioridades-v2/prioridadesV2Sessao';
 import { lerPrazosSessao } from '../components/prazos-upjs/prazosSessao';
+import { lerContatosSessao } from '../components/contatos-magistrados/contatosSessao';
+import logoContatos from '../components/contatos-magistrados/assets/logo-contatos.png';
 import logoPrazosUpjs from '../components/prazos-upjs/assets/logo-prazos.png';
 import logoPrioridadesV2 from '../components/prioridades-v2/assets/logo-prioridades.png';
 // Barra de visualização simulada preservada em ../components/HomeVisualizacaoSimulada.tsx (desativada).
@@ -36,6 +38,7 @@ const PrioridadesModal = lazy(() => import('../components/prioridades/Prioridade
 // Versão nova (em teste). A v1 acima continua disponível como backup.
 const PrioridadesV2Modal = lazy(() => import('../components/prioridades-v2/PrioridadesV2Modal'));
 const PrazosUpjsModal = lazy(() => import('../components/prazos-upjs/PrazosUpjsModal'));
+const ContatosMagistradosModal = lazy(() => import('../components/contatos-magistrados/ContatosMagistradosModal'));
 
 const containerVariants = {
   hidden: {},
@@ -63,6 +66,7 @@ const HOME_MODALS = {
   prioridades: false,
   prioridadesV2: false,
   prazosUpjs: false,
+  contatosMagistrados: false,
 } as const;
 
 type HomeModalKey = keyof typeof HOME_MODALS;
@@ -129,6 +133,14 @@ const HOME_CARD_CONFIGS: HomeCardConfig[] = [
     modal: 'prazosUpjs',
     permissionCode: 'home.card.prazos_upjs',
     imagem: logoPrazosUpjs,
+  },
+  {
+    titulo: 'Contatos de Magistrados',
+    descricao: 'E-mail, sala e dias presenciais dos gabinetes das 45 Varas',
+    cor: 'bg-gradient-to-br from-sky-100 via-blue-100 to-cyan-100 dark:from-sky-900/30 dark:via-blue-900/30 dark:to-cyan-900/30',
+    modal: 'contatosMagistrados',
+    permissionCode: 'home.card.contatos_magistrados',
+    imagem: logoContatos,
   },
   {
     // Versão antiga (v1), mantida como reserva enquanto a v2 se firma.
@@ -200,6 +212,9 @@ export default function Home() {
     }
     if (lerPrazosSessao()?.reabrir) {
       setModals((prev) => ({ ...prev, prazosUpjs: true }));
+    }
+    if (lerContatosSessao()?.reabrir) {
+      setModals((prev) => ({ ...prev, contatosMagistrados: true }));
     }
   }, []);
 
@@ -449,6 +464,12 @@ export default function Home() {
       {modals.prazosUpjs && (
         <Suspense fallback={null}>
           <PrazosUpjsModal isOpen onClose={() => toggleModal('prazosUpjs')} />
+        </Suspense>
+      )}
+
+      {modals.contatosMagistrados && (
+        <Suspense fallback={null}>
+          <ContatosMagistradosModal isOpen onClose={() => toggleModal('contatosMagistrados')} />
         </Suspense>
       )}
 

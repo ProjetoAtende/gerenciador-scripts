@@ -9,6 +9,8 @@
  */
 
 /** Domínio de status conforme schema da proposta (seção 5.2). */
+import type { Prazo } from '../components/prazos-upjs/prazosRegras';
+
 export type PrioridadeStatus =
   | 'gestor-conferencia'
   | 'gestor-aprovada'
@@ -198,6 +200,25 @@ export interface PerfilBase {
 /** Perfis que o admin provisiona como perfil base. */
 export const PERFIS_BASE: PrioridadePerfil[] = ['gestor', 'coordenador', 'atendente'];
 
+/** Resultado da comparação com o prazo informado pela UPJ (prioridades_v2_avaliar_prazo). */
+export interface ContaPrazo {
+  /** dentro e gabinete param o envio; falta e falta_tipo pedem mais dados; os demais seguem. */
+  e: 'passou' | 'dentro' | 'velho' | 'gabinete' | 'texto' | 'sem' | 'outra' | 'falta' | 'falta_tipo';
+  item: string;
+  upj_id: string | null;
+  /** Só quando a UPJ detalhou por tipo ('' = demais casos; '*' = nenhum da lista). */
+  tipo?: string;
+  tipos?: string[];
+  prazo?: Prazo;
+  plat?: string;
+  /** Dia do informe. */
+  dia?: string;
+  entrada?: string;
+  /** Da entrada na fila até a data informada: positivo = a data já passou deste processo. */
+  dias?: number;
+  dias_informe?: number;
+}
+
 export interface AnotacaoPrioridade {
   id: number;
   status: PrioridadeStatus;
@@ -267,6 +288,9 @@ export interface AnotacaoPrioridade {
   descricao_resumida?: string | null;
   vara_fonte?: 'datajud' | 'djen' | 'atendente' | 'gestor' | null;
   competencia_excecao?: string | null;
+  /** v3 (1.3.1): conferência do prazo da UPJ no envio. A justificativa é interna do TJSP Atende. */
+  prazo_upj?: ContaPrazo | null;
+  prazo_excecao?: string | null;
   arquivamento_automatico: boolean;
   /** PD-07. Engatilhada quando a UPJ retorna a anotação. */
   rejeicao_automatica: boolean;

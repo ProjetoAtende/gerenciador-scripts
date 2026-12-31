@@ -35,7 +35,8 @@ const Contato: React.FC<{ email: string; sala: string; dias: string[]; obs: stri
   </>
 );
 
-const CartaoVaga: React.FC<{ cadastro: Cadastro; vara: number; vaga: Vaga; hoje: string }> = ({ cadastro, vara, vaga, hoje }) => {
+/** Também usado na Nova Anotação do Prioridades. */
+export const CartaoVaga: React.FC<{ cadastro: Cadastro; vara: number; vaga: Vaga; hoje: string }> = ({ cadastro, vara, vaga, hoje }) => {
   const { titular: t, substituicao: s, ativos } = atendimento(cadastro, vara, vaga, hoje);
   const proxima = cadastro.substituicoes.filter((x) => x.vara === vara && x.vaga === vaga && x.inicio > hoje).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
   const varios = ativos.length > 1;

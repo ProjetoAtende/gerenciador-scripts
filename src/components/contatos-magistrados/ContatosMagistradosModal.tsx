@@ -149,6 +149,8 @@ const ContatosMagistradosModal: React.FC<{ isOpen: boolean; onClose: () => void 
     const aoTeclar = (e: KeyboardEvent) => {
       // Esc fecha só quando nenhum quadro próprio está aberto.
       if (e.key !== 'Escape' || document.querySelector('.pu2-dialogo-fundo')) return;
+      // Aberto por cima do Prioridades: este Esc não pode fechar os dois.
+      e.preventDefault();
       if (menuAberto) setMenuAberto(false);
       else fechar();
     };

@@ -6,7 +6,7 @@
  * apresentação. Telas ainda não redesenhadas são exibidas com o visual da v1
  * dentro desta moldura, para o app continuar completo durante os testes.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import '@fontsource/montserrat/400.css';
 import '@fontsource/montserrat/500.css';
 import '@fontsource/montserrat/600.css';
@@ -36,6 +36,7 @@ import { DesignacoesV2 } from './DesignacoesV2';
 import { LogAcessosV2 } from './LogAcessosV2';
 import { ehPerfilGestao, ehPerfilUpj } from './prioridadesV2Rotulos';
 import { NovaAnotacaoV2 } from './NovaAnotacaoV2';
+import { salvarContatosSessao } from '../contatos-magistrados/contatosSessao';
 import { PainelLateralV2, type PaginaExtraV2 } from './PainelLateralV2';
 import { PreferenciasV2 } from './PreferenciasV2';
 import { EstatisticasV2 } from './estatisticas/EstatisticasV2';
@@ -46,6 +47,8 @@ import { usePrioridadesV2 } from './usePrioridadesV2';
 import fundo from './assets/fundo-painel.png';
 import fundoEscuro from './assets/fundo-painel-escuro.png';
 import logo from './assets/logo-prioridades.png';
+
+const ContatosMagistradosModal = lazy(() => import('../contatos-magistrados/ContatosMagistradosModal'));
 
 interface Props {
   isOpen: boolean;
@@ -74,6 +77,8 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
   const { darkMode: escuro, toggleDarkMode } = useSettings();
   const preferencias = usePreferenciasApps(isOpen, user?.id ?? null);
   const [recolhido, setRecolhido] = useState(false);
+  /** Contatos de Magistrados aberto por cima, a partir da Nova Anotação. */
+  const [contatosAbertos, setContatosAbertos] = useState(false);
   // Celular: o painel lateral vira um menu que abre por cima do conteúdo.
   const [menuAberto, setMenuAberto] = useState(false);
   const [retorno, setRetorno] = useState<string | null>(null);
@@ -200,7 +205,7 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
     if (!isOpen) return;
     const aoTeclar = (e: KeyboardEvent) => {
       // Esc fecha só quando nenhum diálogo próprio está aberto.
-      if (e.key !== 'Escape' || document.querySelector('.pu2-dialogo-fundo')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.pu2-dialogo-fundo, .pu2.contatos[role="dialog"]')) return;
       if (menuAberto) setMenuAberto(false);
       else onClose();
     };
@@ -292,6 +297,10 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
         <NovaAnotacaoV2
           perfil={estado.perfil}
           onVoltar={estado.voltarInicial}
+          onAbrirContatos={(vara) => {
+            salvarContatosSessao({ reabrir: true, tela: 'vara', vara, substituicaoId: null, reporteId: null });
+            setContatosAbertos(true);
+          }}
           onCriada={(mensagem) => {
             setRetorno(mensagem);
             void estado.atualizar();
@@ -495,6 +504,11 @@ const PrioridadesV2Modal: React.FC<Props> = ({ isOpen, onClose }) => {
           <div className={`pu2-principal-conteudo${telaInicialAberta ? ' pu2-principal-conteudo-inicial' : ''}`}>{conteudo}</div>
         </main>
       </div>
+      {contatosAbertos && (
+        <Suspense fallback={null}>
+          <ContatosMagistradosModal isOpen onClose={() => setContatosAbertos(false)} />
+        </Suspense>
+      )}
     </div>
   );
 };

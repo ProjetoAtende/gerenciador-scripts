@@ -4,6 +4,7 @@
  */
 import type {
   AnotacaoPrioridade,
+  ContaPrazo,
   HistoricoAnotacao,
   NovaAnotacaoPayload,
   PrioridadePerfil,
@@ -76,6 +77,34 @@ export function completarLocalizacaoDepois(anotacaoId: number): void {
   );
 }
 
+// ── Prazo da UPJ (v3, 1.3.1) ────────────────────────────────────────────────
+
+export type ContaPrazoV2 = ContaPrazo;
+export interface DadosPrazoV2 {
+  item: string;
+  /** Nulo = ainda não escolhido. */
+  tipo: string | null;
+  /** AAAA-MM-DD */
+  entrada: string;
+  /** Justificativa do Gestor; nulo = "Enviar mesmo assim" não foi acionado. */
+  excecao: string | null;
+}
+
+/** Compara com o último prazo informado pela UPJ. Nulo = falha. */
+export async function conferirPrazoV2(
+  upjId: string,
+  plataforma: string | null,
+  dados: Omit<DadosPrazoV2, 'excecao'>
+): Promise<ContaPrazoV2 | null> {
+  try {
+    const r = (await rpc('prioridades_v2_conferir_prazo', { p_upj_id: upjId, p_plataforma: plataforma, p_dados: dados })) as RespostaRpc & { conta?: ContaPrazoV2 };
+    return r.sucesso ? r.conta ?? null : null;
+  } catch (e) {
+    console.error('[prioridadesV2Service] conferirPrazoV2:', e);
+    return null;
+  }
+}
+
 // ── Criação (C, D, G) ───────────────────────────────────────────────────────
 
 export interface NovaAnotacaoPayloadV2 extends NovaAnotacaoPayload {
@@ -83,6 +112,8 @@ export interface NovaAnotacaoPayloadV2 extends NovaAnotacaoPayload {
   vara_fonte?: 'datajud' | 'djen' | 'atendente' | null;
   urgentissimo?: boolean;
   competencia_excecao?: string;
+  /** Só no tipo "Prazo previsto para cumprimento excedido". */
+  prazo_upj?: DadosPrazoV2;
 }
 
 export interface RespostaCriacaoV2 extends RespostaRpc {

@@ -42,6 +42,7 @@ import type { NomeIcone } from './icones';
 import { ICONE_CATEGORIA, ehPerfilUpj, faixaVaras, upjCurta, varaOrdinal, varasDaUpjV2 } from './prioridadesV2Rotulos';
 import { LogoPlataforma } from './LogoPlataforma';
 import { AnterioresV2 } from './AnterioresV2';
+import { usePrazoRegistrado } from './PrazoUpj';
 import { SeletorCategoria } from './SeletorCategoria';
 import { CaixaRetida, EncerrarRetencao, MudarCategoria, ReterAnotacao, textoDiasUteis, useOpcoesRetencao } from './RetencaoCategoria';
 
@@ -928,6 +929,7 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
   }, [modo, a.processo, a.id]);
   const upj = a.upj_id ? upjs.find((u) => u.id === a.upj_id) ?? null : null;
   const visaoUpj = ehPerfilUpj(perfilEfetivo);
+  const prazo = usePrazoRegistrado(a, visaoUpj);
   const cat = a.categoria as CategoriaAnotacao | null;
   const numero = formatarProcessoCnj(a.processo);
 
@@ -1076,6 +1078,16 @@ export const DetalheAnotacaoV2: React.FC<Props> = ({
           <span className="pu2-texto-longo">{a.descricao_prioridade}</span>
         </Dado>
       </Bloco>
+
+      {prazo && (
+        <Bloco titulo="Prazo da UPJ">
+          {prazo.map((l) => (
+            <Dado key={l.rotulo} rotulo={l.rotulo} largo>
+              <span className="pu2-texto-longo">{l.texto}</span>
+            </Dado>
+          ))}
+        </Bloco>
+      )}
 
       {/* Observação interna do TJSP Atende: nunca é mostrada à UPJ (RF-GER-02). */}
       {!visaoUpj && (a.observacao_adicional_atende || a.observacao_adicional_gestor || a.competencia_excecao) && (

@@ -142,7 +142,21 @@ Mockup aprovado e telas testadas pelo Celso. Banco de testes e de produção atu
   detalhados vale o mais antigo.
 - **Card:** `home.card.prazos_upjs`. Quem é designado Informante recebe na hora; os demais, pelo
   Boss Only.
-- **Gráficos:** a tela só avisa "Em breve"; fica para o Pacote 5.
+- **Gráficos:** ver o Pacote 5, abaixo.
+
+## v3.0, Pacote 5: Gráficos dos Prazos das UPJs (30/12/2026)
+
+Branch `prazos-upjs-pacote-5`. Migration `20261231120000_prazos_upjs_graficos.sql`, só leitura (sem tabela nova), aplicada nos testes e na produção em 30/12/2026 (backup antes; anotações conferidas, sem mudança).
+
+- **Quem vê:** Gestor (todas as UPJs) e Coordenador (só a própria). `prazos_semanas()` recusa os demais no banco.
+- **Semana:** termina na sexta-feira (`prazos_sexta`); vale o último informe dela. São enviados até dois anos.
+- **Dias de espera:** da data do prazo até o **dia do informe**. Na tela, usar sempre "dias de espera".
+- **"Outros"** (ex.: "Suspenso") não vira número: aparece como nota. Semana sem informe fica pontilhada.
+- **Tendência:** mínimos quadrados, reta (3 semanas) ou curva (4). Até 0,5 dia por semana é "estável". Contas em `prazosSeries.ts`.
+- **Tela:** `TelaGraficos.tsx` e `GraficoSemanas.tsx` (SVG próprio, sem biblioteca). Abre com as últimas 26 semanas.
+- **Saídas:** `graficosSaida.ts`. Impressão em duas folhas, sempre clara (a tabela longa usa mais folhas); Excel com as abas Resumo e Semanas.
+- **Cores:** `--gf-1` a `--gf-7`, em ordem fixa por prazo, conferidas para daltonismo nos dois temas. Não trocar uma cor isolada.
+- **Testes:** `scripts/prioridades-v2/teste-v3-pacote-5.sql`, `prazosSeries.test.ts` e `TelaGraficos.test.tsx`.
 
 ## Pacote C — listas e contadores no servidor (06/12/2026)
 

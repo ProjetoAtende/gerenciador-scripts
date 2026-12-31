@@ -1,5 +1,5 @@
 /**
- * App "Prazos das UPJs" (v3, Pacote 4).
+ * App "Prazos das UPJs" (v3, Pacotes 4 e 5).
  *
  * As UPJs (ou o Gestor) informam a data mais antiga de cada fila; os Atendentes consultam
  * pelo processo, pela Vara ou pela UPJ. Usa a moldura e o estilo do Prioridades e Urgências,
@@ -28,10 +28,11 @@ import icone from './assets/icone-prazos.png';
 import logo from './assets/logo-prazos.png';
 import { IconePrazos, type NomeIconePrazos } from './IconePrazos';
 import { CreditosPrazos, LogPrazos } from './outrasTelas';
-import { BuscaProcesso, BuscaVara, GradeUpj, nomeUpj, TituloTela } from './pecas';
+import { BuscaProcesso, BuscaVara, GradeUpj, nomeUpj } from './pecas';
 import { CATEGORIAS_E_OBS } from './prazosRegras';
 import { lerPrazosSessao, salvarPrazosSessao, type TelaPrazos } from './prazosSessao';
 import { TelaDesignacoes } from './TelaDesignacoes';
+import { TelaGraficos } from './TelaGraficos';
 import { TelaHistorico } from './TelaHistorico';
 import { TelaImpressao } from './TelaImpressao';
 import { TelaInformar } from './TelaInformar';
@@ -257,14 +258,7 @@ const PrazosUpjsModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ i
       case 'log':
         return <LogPrazos onVoltar={inicio} />;
       case 'graficos':
-        return (
-          <div>
-            <TituloTela icone="estatisticas" onVoltar={inicio}>
-              Gráficos
-            </TituloTela>
-            <div className="pu2-bloco">Em breve: a evolução dos prazos ao longo das semanas.</div>
-          </div>
-        );
+        return <TelaGraficos upjs={upjs} upjFixa={upjFixa} onVoltar={inicio} />;
       default:
         return (
           <div className="pu2-inicial">

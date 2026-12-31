@@ -59,7 +59,7 @@ export const corTipo = (t: TipoRecebido) => TIPOS.find((x) => x.id === t)?.cor ?
 const ehDiaTodo = (e: Pick<Evento, 'tipo' | 'h2'>) => !ehHorario(e.tipo) && e.h2 === null;
 
 // ── Datas e horas ──
-const data = (s: string) => new Date(`${s}T12:00:00Z`);
+export const data = (s: string) => new Date(`${s}T12:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 export const somar = (s: string, dias: number) => {
   const d = data(s);

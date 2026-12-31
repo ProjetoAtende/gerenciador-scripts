@@ -1,4 +1,5 @@
 /** Escala de Atendentes: chamadas ao banco (funções `escala_at_*`, migration 20270102100000). */
+import type { Ficha } from '../components/escala-atendentes/fichaRegras';
 import type { DadosEscala, TipoEvento } from '../components/escala-atendentes/escalaRegras';
 import { supabase } from './supabaseClient';
 
@@ -55,6 +56,13 @@ export const excluirEvento = (id: number) => gravar('escala_at_excluir', { p_id:
 export const configurarEscala = (equipe: string, minimo: number | null) => gravar('escala_at_configurar', { p_equipe: equipe, p_minimo: minimo });
 /** `sempre`: vale também para os dias passados. */
 export const contarPessoa = (pessoa: number, conta: boolean, sempre: boolean) => gravar('escala_at_contar', { p_pessoa: pessoa, p_conta: conta, p_sempre: sempre });
+/** Só para o Gestor: não vem junto com os dados da escala. */
+export async function listarFichas(): Promise<Ficha[] | null> {
+  const r = await chamar<{ sucesso: boolean; fichas?: Ficha[] }>('escala_at_fichas');
+  return r?.sucesso ? (r.fichas ?? []) : null;
+}
+export const salvarFicha = (f: Ficha) =>
+  gravar('escala_at_salvar_ficha', { p_pessoa: f.pessoa, p_matricula: f.matricula, p_home: f.home, p_origem: f.origem, p_aniversario: f.aniversario });
 export const salvarAtendimentos = (itens: { dia: string; v: number | null; p: number | null }[]) => gravar('escala_at_salvar_atendimentos', { p_itens: itens });
 
 export const TAMANHO_PAGINA = 50;

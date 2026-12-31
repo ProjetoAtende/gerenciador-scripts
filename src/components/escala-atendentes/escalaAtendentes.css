@@ -28,3 +28,7 @@
 .es-escolhas{display:grid;gap:4px;justify-items:stretch}.es-escolhas small{margin-bottom:10px;text-align:center}.es-escolhas .pz-botao-leve{justify-self:center}
 /* No celular, cada linha da tabela vira uma ficha, com os botões embaixo. */
 @media(max-width:760px){.es-bar.apertadas button strong{display:none}.es-fichas,.es-fichas tbody{display:block}.es-fichas thead{display:none}.es-fichas tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--gf-traco)}.es-fichas td{border:0;padding:0}.es-fichas td.n{flex-basis:100%;text-align:left;margin-top:4px}}
+.es-ficha{display:grid;gap:12px;text-align:left}.es-ficha>label{display:grid;gap:4px;font-weight:700;font-size:14px}.es-ficha fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px 16px}.es-ficha legend{font-weight:700;font-size:14px;margin-bottom:4px}.es-ficha fieldset label{display:flex;gap:6px;align-items:center;font-size:14.5px}
+.es-dados{display:block;font-size:13px;color:var(--pu2e-cinza-letra,#5b5a5a);margin-top:2px}
+.es-aniversarios{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 24px}
+@media(min-width:761px){.es-fichas td.n{white-space:nowrap}}

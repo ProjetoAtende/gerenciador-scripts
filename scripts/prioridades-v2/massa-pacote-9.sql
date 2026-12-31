@@ -28,6 +28,14 @@ BEGIN
   PERFORM public.escala_at_sincronizar();
   SELECT array_agg(x.id ORDER BY u.email) INTO p FROM public.escala_at_pessoas x JOIN public.users u ON u.id = x.usuario_id WHERE u.email LIKE 'escala%.ficticio@example.com';
 
+  -- Dados das pessoas (migration 20270102110000); as três últimas ficam sem.
+  FOR i IN 1..15 LOOP
+    UPDATE public.escala_at_pessoas SET matricula = 'M0000' || lpad(i::text, 2, '0'),
+      home_office = CASE i % 4 WHEN 0 THEN '{1,2,3,4,5}'::smallint[] WHEN 1 THEN '{2,4}'::smallint[] ELSE '{}'::smallint[] END,
+      origem = (ARRAY['UPJ VI (1.ª a 5.ª Varas Cíveis)', 'UPJ IX (11.ª a 15.ª Varas Cíveis)', 'TJSP Atende', '2.º Grau'])[1 + i % 4],
+      aniversario = CASE WHEN i % 3 = 0 THEN to_char(h + i * 3, 'MM-DD') WHEN i % 3 = 1 THEN '1990-' || to_char(h + i * 20, 'MM-DD') END WHERE id = p[i];
+  END LOOP;
+
   -- 16 pessoas com horário; as duas últimas, de propósito, sem.
   FOR i IN 1..16 LOOP
     k := CASE WHEN i > 14 THEN 780 WHEN i % 5 < 3 THEN 540 ELSE 660 END;

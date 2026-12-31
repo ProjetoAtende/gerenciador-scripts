@@ -219,6 +219,11 @@ aprovados pelo Celso em 31/12/2026. Código em `src/components/escala-atendentes
 - **Equipe:** vem do cadastro do Boss Only (`escala_at_sincronizar`). Quem sai fica no passado.
 - **Mínimo:** opcional, conferido das 11h às 17h. Só avisa.
 - **Dias sem expediente:** a lista `prioridades_dias_sem_expediente`.
+- **Dados da pessoa** (migration `20270102110000`): matrícula, home office por dia da semana, unidade
+  de origem e aniversário (o ano é opcional). Só o Gestor lê e grava, por funções próprias
+  (`escala_at_fichas`, `escala_at_salvar_ficha`); nada disso vai para a Consulta. O Histórico diz o
+  que mudou, sem os valores. O home office é informativo: não muda a conta de disponíveis.
+- **Carga inicial:** gerada da planilha da equipe, fora deste repositório, porque tem dados reais.
 - **Escala antiga:** o cartão novo (`home.card.escala_atendentes`) ocupa o lugar dela na Home. Os
   arquivos (`src/components/escala`) e as tabelas continuam, sem uso.
 - Testes: `scripts/prioridades-v2/teste-v3-pacote-9.sql`, `escalaRegras.test.ts`, `telas.test.tsx`.

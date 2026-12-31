@@ -133,5 +133,30 @@ BEGIN
   BEGIN PERFORM public.escala_at_dados(); RAISE EXCEPTION USING ERRCODE = 'XX000', MESSAGE = 'anônimo leu'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('role', 'postgres', true);
   v_ok := v_ok || '7 acesso direto fechado'::text;
+
+  -- 8. Dados da pessoa (migration 20270102110000)
+  PERFORM pg_temp.como('gestor');
+  PERFORM pg_temp.sim(public.escala_at_salvar_ficha(a, ' m 000123 ', ARRAY[3, 1, 1]::smallint[], ' UPJ  Modelo ', '02-29'), 'ficha');
+  PERFORM pg_temp.igual((SELECT q - 'pessoa' FROM jsonb_array_elements(public.escala_at_fichas()->'fichas') q WHERE (q->>'pessoa')::bigint = a),
+    '{"matricula": "M000123", "home": [1, 3], "origem": "UPJ Modelo", "aniversario": "02-29"}'::jsonb, 'ficha lida');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, 'M000123', ARRAY[1, 3]::smallint[], 'UPJ Modelo', '02-29'), 'ficha igual');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, 'M/1', NULL, NULL, NULL), 'matrícula inválida');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, NULL, ARRAY[6]::smallint[], NULL, NULL), 'home no sábado');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, NULL, ARRAY[1, NULL]::smallint[], NULL, NULL), 'home com vazio');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, NULL, NULL, NULL, '1985-02-29'), 'data inexistente');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, NULL, NULL, NULL, (h + 1)::text), 'nascido amanhã');
+  PERFORM pg_temp.nao(public.escala_at_salvar_ficha(-1, 'M1', NULL, NULL, NULL), 'pessoa inexistente');
+  r := public.escala_at_historico_listar(0, 1);
+  IF r::text NOT LIKE '%alterados: matrícula, home office, unidade de origem, aniversário.%' OR r::text LIKE '%000123%' THEN RAISE EXCEPTION 'histórico da ficha: %', r; END IF;
+  IF public.escala_at_dados()::text LIKE '%M000123%' THEN RAISE EXCEPTION 'ficha junto com a escala'; END IF;
+  PERFORM pg_temp.sim(public.escala_at_liberar(pg_temp.uid('conferente')), 'liberar de novo');
+  FOREACH t IN ARRAY ARRAY['conferente', 'atendente', 'coord.upj9'] LOOP
+    PERFORM pg_temp.como(t); PERFORM pg_temp.nao(public.escala_at_fichas(), t || ' lendo ficha'); PERFORM pg_temp.nao(public.escala_at_salvar_ficha(a, 'M1', NULL, NULL, NULL), t || ' gravando ficha');
+  END LOOP;
+  BEGIN EXECUTE 'SELECT matricula FROM public.escala_at_pessoas'; RAISE EXCEPTION USING ERRCODE = 'XX000', MESSAGE = 'leitura direta da ficha'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('role', 'anon', true);
+  BEGIN PERFORM public.escala_at_fichas(); RAISE EXCEPTION USING ERRCODE = 'XX000', MESSAGE = 'anônimo leu a ficha'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('role', 'postgres', true);
+  v_ok := v_ok || '8 dados da pessoa'::text;
   RAISE EXCEPTION 'RESULTADO: tudo certo (%)', array_to_string(v_ok, '; ');
 END $$;

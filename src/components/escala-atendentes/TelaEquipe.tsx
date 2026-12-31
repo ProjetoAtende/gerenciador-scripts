@@ -1,10 +1,12 @@
 /** Equipe e horários: quem conta, mínimo de Atendentes e quem pode consultar. */
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  buscarPessoasEscala, configurarEscala, contarPessoa, encerrarConsulta, liberarConsulta, listarConsultas, type ConsultaLiberada, type PessoaBusca, type Resposta,
+  buscarPessoasEscala, configurarEscala, contarPessoa, encerrarConsulta, liberarConsulta, listarConsultas, listarFichas, type ConsultaLiberada, type PessoaBusca, type Resposta,
 } from '../../services/escalaAtendentesService';
 import { Dialogo, TituloTela } from '../prazos-upjs/pecas';
-import { dataBr, hora, type Escala, type Pessoa, type TipoEvento } from './escalaRegras';
+import { DialogoFicha } from './DialogoFicha';
+import { dataBr, diaMes, hora, semana, type Escala, type Pessoa, type TipoEvento } from './escalaRegras';
+import { aniversarioBr, dizerHome, fichaVazia, proximosAniversarios, type Ficha } from './fichaRegras';
 
 interface Props {
   escala: Escala;
@@ -91,6 +93,20 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
   const [mudar, setMudar] = useState<Pessoa | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** Nulo = ainda carregando. */
+  const [fichas, setFichas] = useState<Ficha[] | null>(null);
+  const [falhouFichas, setFalhouFichas] = useState(false);
+  const [editar, setEditar] = useState<Pessoa | null>(null);
+  const carregarFichas = useCallback(async () => {
+    const r = await listarFichas();
+    setFalhouFichas(!r);
+    if (r) setFichas(r);
+  }, []);
+  // Recarrega também quando a equipe muda.
+  useEffect(() => void carregarFichas(), [carregarFichas, dados.pessoas]);
+  const ficha = (id: number) => fichas?.find((f) => f.pessoa === id) ?? fichaVazia(id);
+  const aniversarios = proximosAniversarios((fichas ?? []).filter((f) => dados.pessoas.some((p) => p.id === f.pessoa && p.naEquipe)), hoje);
+  const resumo = (f: Ficha) => [f.matricula && `Matrícula ${f.matricula}`, f.origem, dizerHome(f.home), f.aniversario && `Aniversário: ${aniversarioBr(f.aniversario).slice(0, 5)}`].filter(Boolean).join(' · ');
   const mudou = equipe !== (dados.equipe ?? '') || minimo !== (dados.minimo === null ? '' : String(dados.minimo));
 
   const executar = async (acao: Promise<Resposta>, mensagem: string) => {
@@ -105,6 +121,12 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
   const contaHoje = !!mudar && escala.conta(mudar, hoje);
   const decidir = (sempre: boolean) =>
     mudar && void executar(contarPessoa(mudar.id, !contaHoje, sempre), `${mudar.nome} ${contaHoje ? 'não conta mais' : 'voltou a contar'} na escala${sempre ? ', inclusive nos dias passados' : ''}.`);
+
+  const botaoDados = (p: Pessoa) => (
+    <button type="button" className="pz-botao-leve" disabled={!fichas} aria-label={`Dados de ${p.nome}`} onClick={() => setEditar(p)}>
+      Dados
+    </button>
+  );
 
   return (
     <div className="es-tela">
@@ -140,9 +162,26 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
           </button>
         </div>
       </section>
+      {aniversarios.length > 0 && (
+        <section className="es-cx">
+          <h3>Próximos aniversários</h3>
+          <ul className="es-aniversarios">
+            {aniversarios.map((a) => (
+              <li key={a.pessoa}>
+                <strong>{a.dia === hoje ? 'Hoje' : `${diaMes(a.dia)}, ${semana(a.dia).toLowerCase()}`}</strong>: {dados.pessoas.find((p) => p.id === a.pessoa)?.nome}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {falhouFichas && (
+        <div className="pu2-caixa pu2-caixa-erro" role="alert" style={{ marginBottom: 14 }}>
+          Não foi possível carregar matrícula, origem, home office e aniversário.
+        </div>
+      )}
       <section className="es-cx es-rol">
         <h3>Pessoas</h3>
-        <p>Os nomes vêm do cadastro da equipe no Boss Only. Desmarque quem não atende.</p>
+        <p>Os nomes vêm do cadastro da equipe no Boss Only. Desmarque quem não atende. Matrícula, origem, home office e aniversário só aparecem para o Gestor.</p>
         <table className="es-tab es-fichas">
           <thead>
             <tr>
@@ -172,12 +211,16 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
                         }}
                       />
                     </td>
-                    <td>{p.nome}</td>
+                    <td>
+                      {p.nome}
+                      {resumo(ficha(p.id)) && <small className="es-dados">{resumo(ficha(p.id))}</small>}
+                    </td>
                     {conta ? (
                       <>
                         <td>{j.exp ? `${hora(j.exp[0])} às ${hora(j.exp[1])}` : <strong>Não informado</strong>}</td>
                         <td>{j.almoco ? `${hora(j.almoco[0])} às ${hora(j.almoco[1])}` : j.exp ? 'Sem intervalo' : '–'}</td>
                         <td className="n">
+                          {botaoDados(p)}
                           <button type="button" className="pz-botao-leve" aria-label={`Mudar o expediente de ${p.nome}`} onClick={() => onHorario(p.id, 'expediente')}>
                             Expediente
                           </button>
@@ -187,7 +230,10 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
                         </td>
                       </>
                     ) : (
-                      <td colSpan={3}>Não conta na escala</td>
+                      <>
+                        <td colSpan={2}>Não conta na escala</td>
+                        <td className="n">{botaoDados(p)}</td>
+                      </>
                     )}
                   </tr>
                 );
@@ -201,6 +247,20 @@ export const TelaEquipe: React.FC<Props> = ({ escala, onHorario, onMudou, onVolt
         </table>
       </section>
       <QuemConsulta />
+      {editar && (
+        <DialogoFicha
+          key={editar.id}
+          nome={editar.nome}
+          ficha={ficha(editar.id)}
+          origens={(fichas ?? []).flatMap((f) => f.origem ?? [])}
+          onFechar={() => setEditar(null)}
+          onSalvo={() => {
+            setEditar(null);
+            void carregarFichas();
+            onMudou(`Dados de ${editar.nome} salvos.`);
+          }}
+        />
+      )}
       {mudar && (
         <Dialogo titulo={contaHoje ? `Tirar ${mudar.nome} da contagem?` : `Voltar a contar ${mudar.nome}?`} ocupado={ocupado} onFechar={() => setMudar(null)}>
           <p>{contaHoje ? 'Escolha desde quando a pessoa deixa de contar. Os eventos dela continuam guardados.' : 'Escolha desde quando a pessoa volta a contar.'}</p>

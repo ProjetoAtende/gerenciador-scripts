@@ -13,7 +13,7 @@ import { TelaLancar } from './TelaLancar';
 
 const banco = vi.hoisted(() => ({
   lancarEvento: vi.fn(), excluirEvento: vi.fn(), salvarAtendimentos: vi.fn(), configurarEscala: vi.fn(), contarPessoa: vi.fn(),
-  listarConsultas: vi.fn(), buscarPessoasEscala: vi.fn(), liberarConsulta: vi.fn(), encerrarConsulta: vi.fn(),
+  listarFichas: vi.fn(), salvarFicha: vi.fn(), listarConsultas: vi.fn(), buscarPessoasEscala: vi.fn(), liberarConsulta: vi.fn(), encerrarConsulta: vi.fn(),
 }));
 vi.mock('../../services/escalaAtendentesService', () => banco);
 vi.mock('../../services/prioridadesV2Service', () => ({ localizarProcesso: vi.fn() }));
@@ -41,6 +41,7 @@ beforeEach(() => {
   sessionStorage.clear();
   Object.values(banco).forEach((f) => f.mockReset().mockResolvedValue({ sucesso: true }));
   banco.listarConsultas.mockResolvedValue([]);
+  banco.listarFichas.mockResolvedValue([{ pessoa: 1, matricula: 'M000001', home: [1, 3], origem: 'Unidade Modelo', aniversario: '1990-01-20' }]);
 });
 afterEach(cleanup);
 
@@ -132,4 +133,24 @@ it('tirar da contagem pergunta desde quando', async () => {
   fireEvent.click(botao('A partir de hoje'));
   await waitFor(() => expect(mudou).toHaveBeenCalled());
   expect(banco.contarPessoa).toHaveBeenCalledWith(1, false, false);
+});
+
+it('dados da pessoa: mostra, valida e salva', async () => {
+  render(<TelaEquipe escala={gestor} onHorario={nada} onMudou={nada} onVoltar={nada} />);
+  await waitFor(() => expect(texto()).toContain('Matrícula M000001 · Unidade Modelo · Home office: segunda, quarta · Aniversário: 20/01'));
+  expect(texto()).toContain('20/01, quarta: Aline Modelo');
+  expect(texto()).not.toContain('1990');
+  fireEvent.click(botao('Dados de Bruno Exemplo'));
+  fireEvent.change(screen.getByLabelText('Aniversário'), { target: { value: '31/02' } });
+  const salvar = () => fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' }).slice(-1)[0]);
+  salvar();
+  expect(screen.getByRole('alert').textContent).toContain('Confira o aniversário');
+  fireEvent.change(screen.getByLabelText('Aniversário'), { target: { value: '25/8' } });
+  fireEvent.change(screen.getByLabelText('Faz home office?'), { target: { value: 'sim' } });
+  salvar();
+  expect(screen.getByRole('alert').textContent).toContain('Marque os dias');
+  fireEvent.click(screen.getByLabelText('Sexta'));
+  fireEvent.click(screen.getByLabelText('Terça'));
+  salvar();
+  await waitFor(() => expect(banco.salvarFicha).toHaveBeenCalledWith({ pessoa: 2, matricula: null, home: [2, 5], origem: null, aniversario: '08-25' }));
 });

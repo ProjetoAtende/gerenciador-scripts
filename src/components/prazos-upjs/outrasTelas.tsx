@@ -1,10 +1,17 @@
 /** Log de Acessos (só o Gestor) e Créditos. */
 import React, { useEffect, useState } from 'react';
-import { listarAcessos, type AcessoRegistrado } from '../../services/prazosUpjsService';
+import { listarAcessos } from '../../services/prazosUpjsService';
 import { CREDITOS_ICONES } from '../prioridades-v2/icones';
 import { TituloTela } from './pecas';
 
-const PAPEL_LOG: Record<AcessoRegistrado['papel'], string> = {
+interface Acesso {
+  id: number;
+  nome: string;
+  email: string;
+  papel: string;
+  criado_em: string;
+}
+const PAPEL_LOG: Record<string, string> = {
   gestor: 'Gestor(a)',
   curador: 'Curador(a)',
   atendente: 'Atendente',
@@ -14,15 +21,16 @@ const PAPEL_LOG: Record<AcessoRegistrado['papel'], string> = {
 };
 const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
-export const LogPrazos: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
-  const [linhas, setLinhas] = useState<AcessoRegistrado[] | null | 'erro'>(null);
+/** `listar`: outro aplicativo com o mesmo log (função fixa, fora do componente). */
+export const LogPrazos: React.FC<{ onVoltar: () => void; listar?: () => Promise<Acesso[] | null> }> = ({ onVoltar, listar = listarAcessos }) => {
+  const [linhas, setLinhas] = useState<Acesso[] | null | 'erro'>(null);
   useEffect(() => {
     let ativo = true;
-    void listarAcessos().then((r) => ativo && setLinhas(r ?? 'erro'));
+    void listar().then((r) => ativo && setLinhas(r ?? 'erro'));
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [listar]);
   return (
     <div>
       <TituloTela icone="log-acessos" onVoltar={onVoltar}>
@@ -66,13 +74,13 @@ export const LogPrazos: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => {
   );
 };
 
-const PESSOAS: [string, string][] = [
+const pessoas = (criadoPor: string): [string, string][] => [
   ['Gerenciador Atende desenvolvido por', 'David de Souza Dichirico Pestilli'],
-  ['Criado por', 'Celso Luis de Araújo Guimarães Filho'],
+  ['Criado por', criadoPor],
   ['Agradecimento Especial a', 'Robson Alves Bezerra'],
 ];
 
-export const CreditosPrazos: React.FC<{ onVoltar: () => void }> = ({ onVoltar }) => (
+export const CreditosPrazos: React.FC<{ onVoltar: () => void; criadoPor?: string }> = ({ onVoltar, criadoPor = 'Celso Luis de Araújo Guimarães Filho' }) => (
   <div>
     <TituloTela icone="creditos" onVoltar={onVoltar}>
       Créditos
@@ -80,7 +88,7 @@ export const CreditosPrazos: React.FC<{ onVoltar: () => void }> = ({ onVoltar })
     <section className="pu2-secao">
       <h3 className="pu2-secao-rotulo">TJSP</h3>
       <div className="pu2-bloco">
-        {PESSOAS.map(([titulo, nome]) => (
+        {pessoas(criadoPor).map(([titulo, nome]) => (
           <div key={titulo} className="pu2-creditos-grupo">
             <div className="pu2-dado-rotulo">{titulo}</div>
             <div className="pu2-dado-valor">{nome}</div>

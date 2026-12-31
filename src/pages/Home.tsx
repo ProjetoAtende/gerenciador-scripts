@@ -15,6 +15,8 @@ import { lerPrioridadesSessao } from '../components/prioridades/prioridadesSessa
 import { lerPrioridadesV2Sessao } from '../components/prioridades-v2/prioridadesV2Sessao';
 import { lerPrazosSessao } from '../components/prazos-upjs/prazosSessao';
 import { lerContatosSessao } from '../components/contatos-magistrados/contatosSessao';
+import { lerEscalaSessao } from '../components/escala-atendentes/escalaSessao';
+import logoEscala from '../components/escala-atendentes/assets/logo-escala.svg';
 import logoContatos from '../components/contatos-magistrados/assets/logo-contatos.png';
 import logoPrazosUpjs from '../components/prazos-upjs/assets/logo-prazos.png';
 import logoPrioridadesV2 from '../components/prioridades-v2/assets/logo-prioridades.png';
@@ -30,7 +32,7 @@ const LinksModal = lazy(() => import('../components/LinksModal').then((m) => ({ 
 const GeradorModal = lazy(() => import('../components/GeradorModal').then((m) => ({ default: m.GeradorModal })));
 const MelhorarTextoModal = lazy(() => import('../components/MelhorarTextoModal').then((m) => ({ default: m.MelhorarTextoModal })));
 const ConfiguracoesModal = lazy(() => import('../components/ConfiguracoesModal').then((m) => ({ default: m.ConfiguracoesModal })));
-const EscalaModal = lazy(() => import('../components/escala/EscalaModal').then((m) => ({ default: m.EscalaModal })));
+const EscalaAtendentesModal = lazy(() => import('../components/escala-atendentes/EscalaAtendentesModal'));
 const AtendeStackModal = lazy(() =>
   import('../components/atende-stack/AtendeStackModal').then((m) => ({ default: m.AtendeStackModal })),
 );
@@ -90,11 +92,13 @@ const HOME_CARD_CONFIGS: HomeCardConfig[] = [
     permissionCode: 'home.card.scripts',
   },
   {
-    titulo: 'Escala',
-    descricao: '🗓️ Calendário de escala, afastamentos e agenda institucional',
-    cor: 'bg-gradient-to-br from-cyan-100 via-sky-100 to-blue-100 dark:from-cyan-900/30 dark:via-sky-900/30 dark:to-blue-900/30',
+    // Substitui o módulo Escala antigo (components/escala), que ficou no repositório, sem cartão.
+    titulo: 'Escala de Atendentes',
+    descricao: 'Atendentes disponíveis por dia e horário, ausências e atendimentos',
+    cor: 'bg-gradient-to-br from-emerald-100 via-green-100 to-teal-100 dark:from-emerald-900/30 dark:via-green-900/30 dark:to-teal-900/30',
     modal: 'escala',
-    permissionCode: 'home.card.escala',
+    permissionCode: 'home.card.escala_atendentes',
+    imagem: logoEscala,
   },
   {
     titulo: 'Pasquale',
@@ -215,6 +219,9 @@ export default function Home() {
     }
     if (lerContatosSessao()?.reabrir) {
       setModals((prev) => ({ ...prev, contatosMagistrados: true }));
+    }
+    if (lerEscalaSessao()?.reabrir) {
+      setModals((prev) => ({ ...prev, escala: true }));
     }
   }, []);
 
@@ -409,7 +416,7 @@ export default function Home() {
 
       {modals.escala && (
         <Suspense fallback={null}>
-          <EscalaModal isOpen onClose={() => toggleModal('escala')} />
+          <EscalaAtendentesModal isOpen onClose={() => toggleModal('escala')} />
         </Suspense>
       )}
 

@@ -7,17 +7,17 @@ import { ITENS_GRAFICO, serieDe, tendencia, ultimoComDias, type Indice, type Tip
 /** A4 deitada menos as margens de 8 mm, a 96 pontos por polegada, com pequena folga. */
 const ALTURA_UTIL_PX = 725;
 
-/** Sai sempre no tema claro. Retorna false se o navegador bloqueou a janela. */
-export function imprimirGraficos(relatorio: HTMLElement): boolean {
+/** Sai sempre no tema claro. Retorna false se o navegador bloqueou a janela. `classe`: outro aplicativo, com as próprias cores. */
+export function imprimirGraficos(relatorio: HTMLElement, titulo = 'Gráficos dos Prazos das UPJs', classe = ''): boolean {
   const janela = window.open('', '_blank', 'width=1200,height=860');
   if (!janela) return false;
   const estilos = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map((n) => n.outerHTML).join('\n');
   const base = document.createElement('base');
   base.href = document.baseURI;
   janela.document.open();
-  janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">${base.outerHTML}<title>Gráficos dos Prazos das UPJs</title>${estilos}
+  janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">${base.outerHTML}<title>${titulo}</title>${estilos}
 <style>@page { size: A4 landscape; margin: 8mm; } html, body { background: #fff !important; margin: 0; height: auto; overflow: visible; }</style>
-</head><body class="pu2 prazos gf-impressao">${relatorio.outerHTML}</body></html>`);
+</head><body class="pu2 prazos ${classe} gf-impressao">${relatorio.outerHTML}</body></html>`);
   janela.document.close();
   // Dá tempo para as fontes e estilos carregarem.
   setTimeout(() => {
